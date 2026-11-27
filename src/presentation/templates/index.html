@@ -570,9 +570,11 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Cliente *</label>
-                        <select id="ordem-cliente" class="form-select" required>
-                            <option value="">Selecione o Cliente...</option>
-                        </select>
+                        <div class="autocomplete-wrapper">
+                            <input type="text" id="ordem-cliente-busca" class="form-input" autocomplete="off" required placeholder="Digite para buscar cliente...">
+                            <input type="hidden" id="ordem-cliente">
+                            <div id="ordem-cliente-sugestoes" class="autocomplete-list"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -726,6 +728,9 @@
             </form>
         </div>
     </div>
+
+    <!-- Portal Flutuante do Menu de 3 Pontinhos (⋮) -->
+    <div id="kebab-menu-portal" class="kebab-menu-portal"></div>
 
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>

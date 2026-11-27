@@ -66,6 +66,10 @@
 * **Contexto:** Proteção de dados locais sob SQLite WAL mode e exportação de relatórios para Excel no Windows.
 * **Aprendizado:** `VACUUM INTO` gera snapshots íntegros e compactados sem precisar interromper o servidor local; já o CSV gerado com BOM UTF-8 (`\ufeff`) e delimitador `;` abre diretamente no Excel em português preservando acentos e colunas.
 
+### L-05: Manutenção Day 2 — Menu `⋮` com Portal Fixo, Exclusão Atômica de Notas e Autocomplete (27/11/2026)
+* **Contexto:** Evoluções solicitadas em produção via protocolo `5_RAG.md`.
+* **Aprendizado:** Renderizar o menu de ações de 3 pontinhos (`⋮`) em um portal `position: fixed` evita corte pelo `overflow-x: auto` das tabelas; na exclusão de notas emitidas (`DELETE /api/faturas/{id}`), desvincular `ordens_servico.fatura_id = NULL` na mesma transação preserva a integridade referencial e libera as ordens para refaturamento; e a remoção da pasta `DNA/` duplicada na raiz alinha 100% o repositório ao padrão oficial `.ai/`.
+
 ---
 
 ## 4. Débitos Técnicos

@@ -29,6 +29,8 @@ const state = {
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initMonthBar();
+    initKebabMenuGlobal();
+    initClienteAutocomplete();
     carregarClientes();
     carregarServicos();
     carregarOrdensDoMes();
@@ -129,9 +131,8 @@ function renderizarOrdens(lista) {
                 </span>
             </td>
             <td><span style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(o.observacoes || '-')}</span></td>
-            <td style="text-align: right; white-space: nowrap;">
-                <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" title="Emitir Nota de Cobrança Avulsa" onclick="emitirNotaAvulsa(${o.id}, ${o.cliente_id})">📄 Nota</button>
-                <button class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="excluirOrdem(${o.id})">Excluir</button>
+            <td style="text-align: right;">
+                <button class="kebab-btn" title="Ações" onclick="abrirMenuOrdem(event, ${o.id}, ${o.cliente_id}, '${o.status}')">&#8942;</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -225,13 +226,13 @@ function abrirModalNovaOrdem() {
     const form = document.getElementById('ordem-form');
     form.reset();
     document.getElementById('ordem-data').value = new Date().toISOString().split('T')[0];
-    
-    // Preencher select de clientes
-    const selCliente = document.getElementById('ordem-cliente');
-    selCliente.innerHTML = '<option value="">Selecione o Cliente...</option>';
-    state.clientes.forEach(c => {
-        selCliente.innerHTML += `<option value="${c.id}">${escapeHtml(c.nome)} (${c.tipo_label})</option>`;
-    });
+
+    // Limpar busca inteligente de cliente
+    const buscaCli = document.getElementById('ordem-cliente-busca');
+    const hiddenCli = document.getElementById('ordem-cliente');
+    if (buscaCli) buscaCli.value = '';
+    if (hiddenCli) hiddenCli.value = '';
+    fecharSugestoesCliente();
 
     // Preencher select de serviços
     const selServico = document.getElementById('ordem-servico');
@@ -242,6 +243,7 @@ function abrirModalNovaOrdem() {
 
     recalcularPreviaOS();
     document.getElementById('modal-ordem').style.display = 'flex';
+    setTimeout(() => buscaCli?.focus(), 60);
 }
 
 function recalcularPreviaOS() {
@@ -302,7 +304,7 @@ function renderizarClientes(lista) {
             <td>${escapeHtml(c.email || '-')}</td>
             <td>${escapeHtml(c.observacoes || '-')}</td>
             <td style="text-align: right;">
-                <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="editarCliente(${c.id})">Editar</button>
+                <button class="kebab-btn" title="Ações" onclick="abrirMenuCliente(event, ${c.id})">&#8942;</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -348,7 +350,7 @@ function renderizarServicos(lista) {
             <td><strong style="color: var(--accent-coffee); font-size: 14px;">${s.preco_formatado}</strong> / kg verde</td>
             <td>${escapeHtml(s.descricao || '-')}</td>
             <td style="text-align: right;">
-                <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px;" onclick="editarServico(${s.id})">Alterar Preço</button>
+                <button class="kebab-btn" title="Ações" onclick="abrirMenuServico(event, ${s.id})">&#8942;</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -361,9 +363,21 @@ function initForms() {
     const ordemForm = document.getElementById('ordem-form');
     ordemForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        let clienteIdVal = parseInt(document.getElementById('ordem-cliente').value || '0');
+        if (!clienteIdVal) {
+            const textoBusca = normalizarTexto(document.getElementById('ordem-cliente-busca').value);
+            const matchExato = state.clientes.find(c => normalizarTexto(c.nome) === textoBusca);
+            if (matchExato) {
+                clienteIdVal = matchExato.id;
+            } else {
+                alert('Selecione um cliente válido na lista de sugestões.');
+                document.getElementById('ordem-cliente-busca').focus();
+                return;
+            }
+        }
         const payload = {
             data_entrada: document.getElementById('ordem-data').value,
-            cliente_id: parseInt(document.getElementById('ordem-cliente').value),
+            cliente_id: clienteIdVal,
             tipo_servico_id: parseInt(document.getElementById('ordem-servico').value),
             peso_kg_verde: document.getElementById('ordem-peso').value.replace(',', '.'),
             desconto: document.getElementById('ordem-desconto').value.replace(',', '.') || '0.00',
@@ -718,7 +732,7 @@ async function carregarRendimentos() {
                 <td>-${r.perda_formatada}</td>
                 <td><strong style="color:var(--accent-coffee);">${r.quebra_formatada}</strong></td>
                 <td>${escapeHtml(r.observacoes)}</td>
-                <td style="text-align:right;"><button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="excluirRendimento(${r.id})">Excluir</button></td>
+                <td style="text-align:right;"><button class="kebab-btn" title="Ações" onclick="abrirMenuRendimento(event, ${r.id})">&#8942;</button></td>
             `;
             tbody.appendChild(tr);
         });
@@ -756,9 +770,8 @@ async function carregarBackups() {
                 <td><strong>${escapeHtml(b.arquivo)}</strong></td>
                 <td>${b.criado_em}</td>
                 <td>${b.tamanho_kb} KB</td>
-                <td style="text-align:right;white-space:nowrap;">
-                    <a class="btn btn-secondary" style="padding:4px 10px;font-size:11px;text-decoration:none;margin-right:6px;" href="/api/backups/download/${encodeURIComponent(b.arquivo)}">⬇️ Baixar .db</a>
-                    <button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="restaurarBackup('${escapeHtml(b.arquivo)}')">♻️ Restaurar</button>
+                <td style="text-align:right;">
+                    <button class="kebab-btn" title="Ações" onclick="abrirMenuBackup(event, '${escapeHtml(b.arquivo)}')">&#8942;</button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -1032,9 +1045,8 @@ function renderizarHistoricoFaturas() {
             <td>${f.peso_total_formatado}</td>
             <td><strong>${f.valor_liquido_formatado}</strong></td>
             <td><span class="status-pill ${pillClass}">${isPaga ? 'PAGA' : 'EM ABERTO'}</span></td>
-            <td style="text-align: right; white-space: nowrap;">
-                <a class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; text-decoration: none;" href="/nota/${f.id}" target="_blank">📄 Abrir PDF</a>
-                ${btnPagar}
+            <td style="text-align: right;">
+                <button class="kebab-btn" title="Ações" onclick="abrirMenuFatura(event, ${f.id}, '${escapeHtml(f.numero_nota)}', ${isPaga})">&#8942;</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -1131,4 +1143,270 @@ function escapeHtml(text) {
     if (!text) return '';
     const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
     return String(text).replace(/[&<>"']/g, m => map[m]);
+}
+
+function normalizarTexto(texto) {
+    return String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+// ==================== EXCLUSÃO DE NOTA / FATURA ====================
+
+async function excluirFatura(faturaId, numeroNota) {
+    if (!confirm(`Deseja realmente excluir a nota ${numeroNota}?\n\nAs ordens de serviço vinculadas voltarão a ficar livres para novo faturamento.`)) {
+        return;
+    }
+    try {
+        const res = await fetch(`/api/faturas/${faturaId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Nota ${numeroNota} excluída com sucesso!`);
+            carregarHistoricoFaturas();
+            carregarPendentesFaturamento();
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao excluir nota.');
+        }
+    } catch (e) {
+        alert('Falha de comunicação ao excluir nota.');
+    }
+}
+
+// ==================== MENU DE 3 PONTINHOS (⋮) ====================
+
+let _kebabBtnAtual = null;
+
+function initKebabMenuGlobal() {
+    document.addEventListener('click', (e) => {
+        const portal = document.getElementById('kebab-menu-portal');
+        if (!portal || portal.style.display === 'none') return;
+        if (!portal.contains(e.target) && !e.target.closest('.kebab-btn')) {
+            fecharMenuAcoes();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') fecharMenuAcoes();
+    });
+    window.addEventListener('scroll', fecharMenuAcoes, true);
+    window.addEventListener('resize', fecharMenuAcoes);
+}
+
+function fecharMenuAcoes() {
+    const portal = document.getElementById('kebab-menu-portal');
+    if (portal) portal.style.display = 'none';
+    if (_kebabBtnAtual) {
+        _kebabBtnAtual.classList.remove('open');
+        _kebabBtnAtual = null;
+    }
+}
+
+function abrirMenuAcoes(event, itens) {
+    event.stopPropagation();
+    const btn = event.currentTarget;
+    const portal = document.getElementById('kebab-menu-portal');
+    if (!portal) return;
+
+    if (_kebabBtnAtual === btn && portal.style.display === 'block') {
+        fecharMenuAcoes();
+        return;
+    }
+
+    fecharMenuAcoes();
+    _kebabBtnAtual = btn;
+    btn.classList.add('open');
+
+    portal.innerHTML = '';
+    itens.forEach(item => {
+        if (item.divider) {
+            const div = document.createElement('div');
+            div.className = 'kebab-menu-divider';
+            portal.appendChild(div);
+            return;
+        }
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `kebab-menu-item${item.danger ? ' danger' : ''}`;
+        el.innerHTML = `<span>${item.icon || ''}</span><span>${escapeHtml(item.label)}</span>`;
+        el.onclick = () => {
+            fecharMenuAcoes();
+            item.onClick();
+        };
+        portal.appendChild(el);
+    });
+
+    portal.style.display = 'block';
+    const rect = btn.getBoundingClientRect();
+    const menuRect = portal.getBoundingClientRect();
+
+    let left = rect.right - menuRect.width;
+    if (left < 10) left = 10;
+
+    let top = rect.bottom + 4;
+    if (top + menuRect.height > window.innerHeight - 10) {
+        top = Math.max(10, rect.top - menuRect.height - 4);
+    }
+
+    portal.style.left = `${left}px`;
+    portal.style.top = `${top}px`;
+}
+
+function abrirMenuOrdem(event, ordemId, clienteId, statusAtual) {
+    abrirMenuAcoes(event, [
+        { icon: '📄', label: 'Emitir Nota Avulsa (PDF)', onClick: () => emitirNotaAvulsa(ordemId, clienteId) },
+        { icon: '🔄', label: 'Avançar Status', onClick: () => ciclarStatus(ordemId, statusAtual) },
+        { divider: true },
+        { icon: '🗑️', label: 'Excluir Serviço', danger: true, onClick: () => excluirOrdem(ordemId) }
+    ]);
+}
+
+function abrirMenuFatura(event, faturaId, numeroNota, isPaga) {
+    const itens = [
+        { icon: '📄', label: 'Abrir / Salvar PDF', onClick: () => window.open(`/nota/${faturaId}`, '_blank') }
+    ];
+    if (!isPaga) {
+        itens.push({ icon: '✅', label: 'Confirmar Pagamento (Lote)', onClick: () => confirmarPagamentoFatura(faturaId) });
+    }
+    itens.push({ divider: true });
+    itens.push({ icon: '🗑️', label: 'Excluir Nota', danger: true, onClick: () => excluirFatura(faturaId, numeroNota) });
+    abrirMenuAcoes(event, itens);
+}
+
+function abrirMenuCliente(event, clienteId) {
+    abrirMenuAcoes(event, [
+        { icon: '✏️', label: 'Editar Cliente', onClick: () => editarCliente(clienteId) }
+    ]);
+}
+
+function abrirMenuServico(event, servicoId) {
+    abrirMenuAcoes(event, [
+        { icon: '💲', label: 'Alterar Preço / Editar', onClick: () => editarServico(servicoId) }
+    ]);
+}
+
+function abrirMenuRendimento(event, regId) {
+    abrirMenuAcoes(event, [
+        { icon: '🗑️', label: 'Excluir Registro', danger: true, onClick: () => excluirRendimento(regId) }
+    ]);
+}
+
+function abrirMenuBackup(event, arquivo) {
+    abrirMenuAcoes(event, [
+        { icon: '⬇️', label: 'Baixar Arquivo .db', onClick: () => { window.location.href = `/api/backups/download/${encodeURIComponent(arquivo)}`; } },
+        { divider: true },
+        { icon: '♻️', label: 'Restaurar este Backup', danger: true, onClick: () => restaurarBackup(arquivo) }
+    ]);
+}
+
+// ==================== AUTOCOMPLETE INTELIGENTE DE CLIENTE (NOVA OS) ====================
+
+let _autoIndex = -1;
+let _autoFiltrados = [];
+
+function initClienteAutocomplete() {
+    const input = document.getElementById('ordem-cliente-busca');
+    const hidden = document.getElementById('ordem-cliente');
+    const lista = document.getElementById('ordem-cliente-sugestoes');
+    if (!input || !hidden || !lista) return;
+
+    input.addEventListener('input', () => {
+        hidden.value = '';
+        renderizarSugestoesCliente(input.value);
+    });
+
+    input.addEventListener('focus', () => {
+        renderizarSugestoesCliente(input.value);
+    });
+
+    input.addEventListener('keydown', (e) => {
+        if (lista.style.display !== 'block') return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (_autoFiltrados.length > 0) {
+                _autoIndex = (_autoIndex + 1) % _autoFiltrados.length;
+                destacarSugestaoAtiva();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (_autoFiltrados.length > 0) {
+                _autoIndex = (_autoIndex - 1 + _autoFiltrados.length) % _autoFiltrados.length;
+                destacarSugestaoAtiva();
+            }
+        } else if (e.key === 'Enter' && _autoIndex >= 0 && _autoFiltrados[_autoIndex]) {
+            e.preventDefault();
+            selecionarClienteAutocomplete(_autoFiltrados[_autoIndex]);
+        } else if (e.key === 'Escape') {
+            fecharSugestoesCliente();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.autocomplete-wrapper')) {
+            fecharSugestoesCliente();
+        }
+    });
+}
+
+function renderizarSugestoesCliente(termoRaw) {
+    const lista = document.getElementById('ordem-cliente-sugestoes');
+    if (!lista) return;
+    const termo = normalizarTexto(termoRaw);
+
+    let filtrados = state.clientes;
+    if (termo) {
+        const comeca = [];
+        const contem = [];
+        state.clientes.forEach(c => {
+            const norm = normalizarTexto(c.nome);
+            if (norm.startsWith(termo)) comeca.push(c);
+            else if (norm.includes(termo)) contem.push(c);
+        });
+        filtrados = [...comeca, ...contem];
+    }
+
+    _autoFiltrados = filtrados.slice(0, 12);
+    _autoIndex = _autoFiltrados.length > 0 ? 0 : -1;
+    lista.innerHTML = '';
+
+    if (_autoFiltrados.length === 0) {
+        lista.innerHTML = '<div class="autocomplete-empty">Nenhum cliente encontrado.</div>';
+    } else {
+        _autoFiltrados.forEach((c, idx) => {
+            const div = document.createElement('div');
+            div.className = `autocomplete-item${idx === _autoIndex ? ' active' : ''}`;
+            const badgeClass = c.tipo === 'MENSALISTA' ? 'badge-mensalista' : 'badge-avulso';
+            div.innerHTML = `
+                <span><strong>${escapeHtml(c.nome)}</strong></span>
+                <span class="badge ${badgeClass}">${c.tipo === 'MENSALISTA' ? 'Mensalista' : 'Avulso'}</span>
+            `;
+            div.onmousedown = (e) => {
+                e.preventDefault();
+                selecionarClienteAutocomplete(c);
+            };
+            lista.appendChild(div);
+        });
+    }
+    lista.style.display = 'block';
+}
+
+function destacarSugestaoAtiva() {
+    const itens = document.querySelectorAll('#ordem-cliente-sugestoes .autocomplete-item');
+    itens.forEach((el, idx) => {
+        el.classList.toggle('active', idx === _autoIndex);
+        if (idx === _autoIndex) el.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+function selecionarClienteAutocomplete(cliente) {
+    document.getElementById('ordem-cliente-busca').value = cliente.nome;
+    document.getElementById('ordem-cliente').value = cliente.id;
+    fecharSugestoesCliente();
+}
+
+function fecharSugestoesCliente() {
+    const lista = document.getElementById('ordem-cliente-sugestoes');
+    if (lista) lista.style.display = 'none';
+    _autoIndex = -1;
 }

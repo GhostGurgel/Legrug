@@ -178,6 +178,18 @@ class SqliteFaturaRepository(FaturaRepository):
             cursor.execute(query, params)
             return [dict(r) for r in cursor.fetchall()]
 
+    def excluir(self, fatura_id: int) -> bool:
+        """Exclui a fatura e limpa fatura_id nas ordens vinculadas na mesma transação."""
+        agora = datetime.now().isoformat()
+        with self.db_manager.session() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE ordens_servico SET fatura_id = NULL, atualizado_em = ? WHERE fatura_id = ?",
+                (agora, fatura_id),
+            )
+            cursor.execute("DELETE FROM faturas_cobranca WHERE id = ?", (fatura_id,))
+            return cursor.rowcount > 0
+
     def obter_config_empresa(self) -> Dict[str, str]:
         with self.db_manager.session() as conn:
             cursor = conn.cursor()

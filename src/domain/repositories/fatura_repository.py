@@ -28,6 +28,10 @@ class FaturaRepository(Protocol):
         """Lista histórico de faturas emitidas."""
         ...
 
+    def excluir(self, fatura_id: int) -> bool:
+        """Remove a fatura e desvincula atomicamente as ordens associadas."""
+        ...
+
     def obter_config_empresa(self) -> Dict[str, str]:
         """Retorna dados institucionais e chave PIX da torrefação."""
         ...

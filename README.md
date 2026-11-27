@@ -25,12 +25,8 @@ Sistema desktop offline para administração operacional da **Grão a Dois Torre
 
 ```
 TorrefadorADM/
-├── .ai/                       # Comandos e regras do framework AI-SDLC
-├── DNA/                       # Artefatos consolidados (DNA, Backlog, Roadmap, Guia)
-│   ├── PROJECT_DNA.md
-│   ├── PRODUCT_BACKLOG.md
-│   ├── IMPLEMENTATION_PLAN.md
-│   └── AI_EXECUTION_GUIDE.md
+├── .ai/                       # Comandos e artefatos de memória do framework AI-SDLC (DNA, Backlog, Roadmap, Guia, Journal)
+├── Assets/                    # Logo, identidade visual e planilha original de referência
 ├── src/                       # Código-fonte da aplicação
 │   ├── config.py              # Diretórios, banco e caminhos da aplicação
 │   ├── domain/                # Camada de Domínio Pura (Entidades, Enums, Interfaces)
@@ -114,8 +110,9 @@ mypy src
 ---
 
 ## 📜 Governança do Projeto
-Este repositório é governado pelo ciclo **AI-SDLC**. Antes de implementar qualquer código ou funcionalidade de sprint, consulte os artefatos de memória em `DNA/` ou `.ai/`:
-1. `PROJECT_DNA.md`: Decisões arquiteturais, restrições e regras invioláveis.
-2. `PRODUCT_BACKLOG.md`: Histórias de usuário e critérios de aceite.
-3. `IMPLEMENTATION_PLAN.md`: Cronograma e divisão das Sprints.
-4. `AI_EXECUTION_GUIDE.md`: Diretrizes técnicas para desenvolvimento orientado por IA.
+Este repositório é governado pelo ciclo **AI-SDLC**. Antes de implementar qualquer código ou manutenção, consulte os artefatos de memória centralizados em `.ai/`:
+1. `.ai/PROJECT_DNA.md`: Decisões arquiteturais, restrições e regras invioláveis.
+2. `.ai/PRODUCT_BACKLOG.md`: Histórias de usuário e critérios de aceite.
+3. `.ai/IMPLEMENTATION_PLAN.md`: Cronograma e divisão das Sprints.
+4. `.ai/AI_EXECUTION_GUIDE.md`: Diretrizes técnicas para desenvolvimento orientado por IA.
+5. `.ai/ENGINEERING_JOURNAL.md`: Diário de engenharia, lições aprendidas e débitos técnicos.

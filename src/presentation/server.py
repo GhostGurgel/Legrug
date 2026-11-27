@@ -392,6 +392,11 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 removido = rendimento_use_case.excluir(reg_id)
                 self._responder_json({"sucesso": removido})
                 return
+            elif path.startswith("/api/faturas/"):
+                fatura_id = int(path.split("/")[-1])
+                removido = fatura_use_case.excluir_fatura(fatura_id)
+                self._responder_json({"sucesso": removido})
+                return
             self.send_error(404, "Rota DELETE não encontrada")
         except Exception as e:
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)

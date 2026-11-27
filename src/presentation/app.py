@@ -5,18 +5,15 @@ from src.config import DATABASE_PATH
 from src.presentation.server import iniciar_servidor
 
 
-def _subir_servidor_disponivel(porta_padrao: int = 8080):
-    """Tenta subir na porta padrão; se ocupada, aloca porta livre automaticamente."""
-    try:
-        server = iniciar_servidor(porta_padrao)
-        return server, porta_padrao
-    except OSError:
-        server = iniciar_servidor(0)
-        return server, server.server_address[1]
+def _subir_servidor_disponivel(porta_padrao: int = 0):
+    """Aloca uma porta local livre exclusiva para esta instância do Legrug."""
+    server = iniciar_servidor(porta_padrao)
+    return server, server.server_address[1]
 
 
 def main() -> None:
-    server, porta = _subir_servidor_disponivel(8080)
+    # Em modo desktop nativo, porta 0 garante porta exclusiva livre sem colisão com outros apps
+    server, porta = _subir_servidor_disponivel(0)
     url = f"http://127.0.0.1:{porta}"
 
     try:

@@ -262,10 +262,12 @@ def executar_importacao_completa():
                 })
 
     # 4. Cadastrar / Atualizar Clientes Consolidados
+    # Regra de negócio oficial: apenas Bonanza e Unicafes são Mensalistas
+    mensalistas_oficiais = {"bonanza", "unicafes"}
     print("\n1. Cadastrando e consolidando clientes...")
     clientes_db_map = {}
     for nome_c, freq in sorted(cliente_freq.items()):
-        tipo_c = TipoCliente.MENSALISTA if freq >= 5 else TipoCliente.AVULSO
+        tipo_c = TipoCliente.MENSALISTA if nome_c.strip().lower() in mensalistas_oficiais else TipoCliente.AVULSO
         c_existente = cliente_repo.buscar_por_nome(nome_c)
         if not c_existente:
             novo_c = cliente_repo.salvar(Cliente(

@@ -783,7 +783,11 @@ async function carregarBackups() {
 
 async function criarBackupAgora() {
     try {
-        const res = await fetch('/api/backups', { method: 'POST' });
+        const res = await fetch('/api/backups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+        });
         const data = await res.json();
         if (data.sucesso) {
             mostrarToast(`Backup salvo: ${data.dados.arquivo} (${data.dados.tamanho_kb} KB)`);
@@ -792,7 +796,7 @@ async function criarBackupAgora() {
             alert(data.erro || 'Erro ao gerar backup.');
         }
     } catch (e) {
-        alert('Falha ao criar backup.');
+        alert(`Falha ao criar backup: ${e.message || e}`);
     }
 }
 

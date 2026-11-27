@@ -3,7 +3,7 @@ import json
 import mimetypes
 import urllib.parse
 from decimal import Decimal
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict
 
@@ -402,7 +402,12 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
 
 
-def iniciar_servidor(porta: int = 8080) -> HTTPServer:
-    """Inicia o servidor HTTP local."""
-    server = HTTPServer(("127.0.0.1", porta), TorrefadorRequestHandler)
-    return server
+class LegrugHTTPServer(ThreadingHTTPServer):
+    """Servidor HTTP multi-thread com porta exclusiva (evita colisão SO_REUSEADDR no Windows)."""
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+def iniciar_servidor(porta: int = 8080) -> LegrugHTTPServer:
+    """Inicia o servidor HTTP local exclusivo."""
+    return LegrugHTTPServer(("127.0.0.1", porta), TorrefadorRequestHandler)

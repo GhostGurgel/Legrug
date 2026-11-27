@@ -1,29 +1,29 @@
 :root {
-    --bg-primary: #F8F9FA;
+    --bg-primary: #F4F6F9;
     --bg-surface: #FFFFFF;
     --text-primary: #1E293B;
     --text-secondary: #64748B;
     --border-color: #E2E8F0;
-    --accent-coffee: #6F4E37;
-    --accent-coffee-hover: #5A3D2A;
-    --accent-coffee-light: #EFEBE9;
+    --accent-coffee: #5D3A1A;
+    --accent-coffee-hover: #482C13;
+    --accent-coffee-light: #F7F3E9;
     
-    /* Cores Semânticas Obrigatórias da Torrefação */
+    /* Cores Semânticas Oficiais da Torrefação */
     --status-fazer-bg: #FFEBEE;
     --status-fazer-border: #E53935;
     --status-fazer-text: #B71C1C;
 
     --status-feito-bg: #FFFDE7;
-    --status-feito-border: #FDD835;
+    --status-feito-border: #FBC02D;
     --status-feito-text: #F57F17;
 
     --status-pago-bg: #E1F5FE;
-    --status-pago-border: #039BE5;
+    --status-pago-border: #0288D1;
     --status-pago-text: #01579B;
 
     --radius-sm: 6px;
     --radius-md: 10px;
-    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
     --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
 }
 
@@ -44,38 +44,45 @@ body {
 
 /* Sidebar */
 .sidebar {
-    width: 240px;
-    background: #1B2430;
+    width: 250px;
+    background: #19202C;
     color: #F8FAFC;
     display: flex;
     flex-direction: column;
-    padding: 24px 16px;
+    padding: 20px 16px;
 }
 
 .brand {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 32px;
-    padding: 0 8px;
+    margin-bottom: 24px;
+    padding: 0 6px;
 }
 
-.brand-icon {
-    font-size: 24px;
+.brand-logo-img {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid rgba(255,255,255,0.15);
+}
+
+.brand-info {
+    display: flex;
+    flex-direction: column;
 }
 
 .brand-title {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.3px;
+    color: #FFFFFF;
 }
 
-.brand-badge {
-    font-size: 10px;
-    background: var(--accent-coffee);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-weight: 600;
+.brand-subtitle {
+    font-size: 11px;
+    color: #94A3B8;
 }
 
 .nav-menu {
@@ -94,24 +101,25 @@ body {
     border-radius: var(--radius-sm);
     cursor: pointer;
     color: #94A3B8;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     transition: all 0.15s ease;
 }
 
 .nav-item:hover {
-    background: #2A3649;
+    background: #253043;
     color: #FFFFFF;
 }
 
 .nav-item.active {
     background: var(--accent-coffee);
     color: #FFFFFF;
+    font-weight: 600;
 }
 
 .sidebar-footer {
     padding: 12px 8px;
-    border-top: 1px solid #2A3649;
+    border-top: 1px solid #253043;
     font-size: 11px;
     color: #64748B;
     text-align: center;
@@ -129,7 +137,7 @@ body {
 .header {
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border-color);
-    padding: 18px 32px;
+    padding: 16px 28px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -146,7 +154,82 @@ body {
 }
 
 .content-body {
-    padding: 28px 32px;
+    padding: 24px 28px;
+}
+
+/* Month Bar (Planilha Tab Style) */
+.month-selector-bar {
+    display: flex;
+    align-items: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    gap: 4px;
+}
+
+.month-tab {
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border: none;
+    background: none;
+    transition: all 0.12s;
+    white-space: nowrap;
+}
+
+.month-tab:hover {
+    background: #F1F5F9;
+    color: var(--text-primary);
+}
+
+.month-tab.active {
+    background: var(--accent-coffee);
+    color: #FFFFFF;
+}
+
+.year-badge {
+    font-weight: 700;
+    color: var(--accent-coffee);
+    padding: 0 10px;
+    font-size: 13px;
+    border-right: 1px solid var(--border-color);
+}
+
+/* Metrics Row */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.metric-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.metric-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.metric-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-primary);
 }
 
 /* Buttons */
@@ -182,6 +265,16 @@ body {
     background: #F1F5F9;
 }
 
+.btn-danger {
+    background: #FFEBEE;
+    color: #C62828;
+    border: 1px solid #FFCDD2;
+}
+
+.btn-danger:hover {
+    background: #FFCDD2;
+}
+
 /* Cards & Tables */
 .card {
     background: var(--bg-surface);
@@ -189,7 +282,7 @@ body {
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sm);
     padding: 20px;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 }
 
 .card-header {
@@ -197,15 +290,18 @@ body {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 16px;
+    gap: 16px;
 }
 
 .card-title {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .table-container {
     overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
 }
 
 .data-table {
@@ -218,24 +314,74 @@ body {
 .data-table th {
     background: #F8FAFC;
     color: var(--text-secondary);
-    padding: 12px 16px;
-    font-weight: 600;
+    padding: 11px 14px;
+    font-weight: 700;
     border-bottom: 1px solid var(--border-color);
 }
 
 .data-table td {
-    padding: 12px 16px;
+    padding: 11px 14px;
     border-bottom: 1px solid var(--border-color);
     color: var(--text-primary);
+    vertical-align: middle;
 }
 
-.data-table tbody tr:hover {
-    background: #F1F5F9;
+/* Linhas com Coloração Semântica por Status (Obrigatório da Torrefação) */
+.row-status-PARA_FAZER {
+    background-color: var(--status-fazer-bg) !important;
+    border-left: 5px solid var(--status-fazer-border);
 }
 
-/* Badges */
+.row-status-FEITO {
+    background-color: var(--status-feito-bg) !important;
+    border-left: 5px solid var(--status-feito-border);
+}
+
+.row-status-PAGO {
+    background-color: var(--status-pago-bg) !important;
+    border-left: 5px solid var(--status-pago-border);
+}
+
+/* Status Badges e Botões de Troca Rápida */
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+    user-select: none;
+    transition: transform 0.1s;
+}
+
+.status-pill:hover {
+    transform: scale(1.04);
+}
+
+.pill-PARA_FAZER {
+    background: #FFCDD2;
+    color: var(--status-fazer-text);
+    border-color: #EF9A9A;
+}
+
+.pill-FEITO {
+    background: #FFF9C4;
+    color: var(--status-feito-text);
+    border-color: #FFF176;
+}
+
+.pill-PAGO {
+    background: #B3E5FC;
+    color: var(--status-pago-text);
+    border-color: #81D4FA;
+}
+
+/* Badges Gerais */
 .badge {
-    padding: 4px 8px;
+    padding: 3px 8px;
     border-radius: 4px;
     font-size: 11px;
     font-weight: 600;
@@ -252,11 +398,6 @@ body {
     color: #455A64;
 }
 
-.badge-ativo {
-    background: #E8F5E9;
-    color: #2E7D32;
-}
-
 /* Modals */
 .modal-overlay {
     position: fixed;
@@ -264,7 +405,7 @@ body {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0,0,0,0.5);
+    background: rgba(0,0,0,0.55);
     display: none;
     align-items: center;
     justify-content: center;
@@ -273,7 +414,8 @@ body {
 
 .modal-card {
     background: #FFFFFF;
-    width: 480px;
+    width: 520px;
+    max-width: 95vw;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     padding: 24px;
@@ -288,20 +430,26 @@ body {
 
 .modal-title {
     font-size: 18px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .close-btn {
     background: none;
     border: none;
-    font-size: 20px;
+    font-size: 22px;
     cursor: pointer;
     color: var(--text-secondary);
 }
 
 /* Form controls */
 .form-group {
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
 }
 
 .form-label {
@@ -309,12 +457,12 @@ body {
     font-size: 12px;
     font-weight: 600;
     color: var(--text-secondary);
-    margin-bottom: 6px;
+    margin-bottom: 5px;
 }
 
 .form-input, .form-select, .form-textarea {
     width: 100%;
-    padding: 9px 12px;
+    padding: 8px 12px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     font-size: 13px;
@@ -323,17 +471,41 @@ body {
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
     border-color: var(--accent-coffee);
-    box-shadow: 0 0 0 2px rgba(111,78,55,0.15);
+    box-shadow: 0 0 0 2px rgba(93,58,26,0.15);
 }
 
 .form-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
-    margin-top: 24px;
+    margin-top: 20px;
 }
 
-/* Notifications */
+/* Box de Cálculo em Tempo Real */
+.calc-preview-box {
+    background: var(--accent-coffee-light);
+    border: 1px solid #D7CCC8;
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.calc-preview-label {
+    font-size: 12px;
+    color: var(--accent-coffee);
+    font-weight: 600;
+}
+
+.calc-preview-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent-coffee);
+}
+
+/* Toast */
 .toast {
     position: fixed;
     bottom: 24px;

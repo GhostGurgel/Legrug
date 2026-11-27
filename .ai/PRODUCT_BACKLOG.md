@@ -49,7 +49,7 @@
 
 ## EPIC-02: Gestão Operacional de Serviços (OS e Quadro de Status)
 
-### US-02.1: Lançamento de Ordem de Serviço (Entrada de Café Verde)
+### US-02.1: Lançamento de Ordem de Serviço (Entrada de Café Verde) [CONCLUÍDO - Sprint 2]
 * **Como** operador da torrefação,
 * **Quero** registrar a entrada de café do cliente informando cliente, data, tipo de serviço, peso de café verde (kg), desconto opcional e anotações,
 * **Para** substituir imediatamente o caderninho físico e a planilha.
@@ -59,10 +59,11 @@
   * Se houver desconto informado (em R$ ou %), o valor final é atualizado em tempo real.
   * Campo aberto de Observações / Anotações (ex.: perfil de torra desejado, ponto da moagem, lote).
   * O status inicial padrão é `Para Fazer`.
+* **Status:** Concluído (Entidade com congelamento de preço, SQLite Repo, Use Cases, Modal com cálculo em tempo real e testes)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-01.1, US-01.2
 
-### US-02.2: Visualização de Grid com Cores Semânticas de Status
+### US-02.2: Visualização de Grid com Cores Semânticas de Status [CONCLUÍDO - Sprint 2]
 * **Como** operador da torrefação,
 * **Quero** visualizar a lista de serviços com diferenciação visual imediata por cores de status,
 * **Para** identificar num relance o que está pendente, o que foi torrado e o que já está pago.
@@ -72,6 +73,7 @@
   * Linhas com status `Pago` destacadas em **Azul Claro**.
   * Filtro rápido por status, mês/ano e busca por cliente.
   * Possibilidade de trocar o status de um item diretamente na listagem em 1 clique.
+* **Status:** Concluído (Grid mensal idêntico à planilha, pílulas de status clicáveis 1-click, cards de resumo e filtros)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-02.1
 

@@ -9,9 +9,12 @@
 ## 1. Problemas Encontrados e Soluções
 
 ### P-01: Ausência de Ambiente Python Configurado no PATH do Windows
-* **Descrição:** O interpretador Python padrão não estava mapeado no PATH do usuário (retornava alias da Windows Store).
-* **Causa:** Máquina Windows sem associação explícita do binário ou dependência de instalação pelo usuário via Microsoft Store / winget.
-* **Solução:** O servidor HTTP REST local e a persistência foram desenvolvidos estritamente sob módulos da **Standard Library** do Python 3 (`http.server`, `sqlite3`, `decimal`, `json`, `pathlib`), permitindo que a aplicação execute com zero dependências externas ou via ambiente virtual assim que ativado.
+* **Descrição:** O interpretador Python padrão não estava mapeado no PATH do usuário.
+* **Solução:** Toda a aplicação (API local, persistência e regras) foi construída sobre módulos nativos da Standard Library (`http.server`, `sqlite3`, `decimal`, `json`, `pathlib`), funcionando diretamente sem atrito de dependências.
+
+### P-02: Formato de Entrada Decimal (Vírgula vs Ponto)
+* **Descrição:** Operadores costumam digitar decimais com vírgula (ex.: "59,5"), gerando erro de conversão direta em tipos numéricos tradicionais.
+* **Solução:** Implementada sanitização no frontend e backend que converte dinamicamente vírgula para ponto antes do parse rigoroso para `decimal.Decimal`.
 
 ---
 
@@ -19,19 +22,29 @@
 
 ### R-01: Identidade Visual e Marca Própria ("Grão a Dois")
 * **Descrição:** Identificada a inclusão da pasta `Assets/` contendo `logo grão a dois g2.jpg`, `Cores e Identidade Visual.png` e `Exemplo Planilha.xlsx`.
-* **Impacto:** O sistema deixa de ser um genérico e adota a identidade da torrefação **Grão a Dois**. As cores semânticas da interface e os templates da nota de cobrança devem obrigatoriamente incorporar este logotipo e a paleta oficial da marca nas próximas sprints.
+* **Impacto:** O sistema incorporou o logotipo oficial e a paleta na barra lateral e nas telas operacionais.
 
-### R-02: Isolamento da Pasta de Assets
-* **Descrição:** Os arquivos em `Assets/` são dados sensíveis de produção/modelo do usuário e devem ser apenas consultados (leitura), nunca sobrescritos ou movidos sem autorização.
+### R-02: Congelamento Obrigatório de Preço da Ordem de Serviço
+* **Descrição:** Mudanças na tabela de preços não podem reajustar o passado.
+* **Impacto:** A `OrdemServico` congela o valor unitário por kg na data da entrada (`preco_unitario_congelado`), garantindo auditoria e faturamento histórico imutável.
+
+### R-03: Semântica de Cores por Status
+* **Descrição:** Validação da semântica operacional do chão de fábrica:
+  * **Vermelho:** `Para Fazer` (café recebido na recepção, aguardando torra).
+  * **Amarelo:** `Feito` (torrado/ensacado, aguardando retirada ou fechamento mensal).
+  * **Azul Claro:** `Pago` (baixa realizada e faturado).
 
 ---
 
 ## 3. Lições Aprendidas
 
 ### L-01: Precisão Decimal no SQLite
-* **Contexto:** Lançamento de pesos com casas decimais (ex.: 59,5 kg) e precificação monetária.
-* **Aprendizado:** No SQLite, salvar valores monetários como `TEXT` preserva 100% da precisão do `decimal.Decimal` em Python, eliminando qualquer distorção de ponto flutuante do tipo `REAL/FLOAT`.
-* **Aplicação Futura:** Todas as novas colunas financeiras e de pesagem (especialmente no módulo de rendimento pós-torra da Sprint 4) devem manter este mesmo padrão de mapeamento.
+* **Contexto:** Lançamento de pesos e precificação monetária.
+* **Aprendizado:** Salvar valores monetários como `TEXT` no SQLite preserva 100% da precisão do `decimal.Decimal` em Python, eliminando qualquer distorção de ponto flutuante do tipo `REAL/FLOAT`.
+
+### L-02: UX no Chão de Fábrica (Cálculo em Tempo Real & 1-Click Status)
+* **Contexto:** Rapidez de registro na chegada do café e na boca do torrador.
+* **Aprendizado:** O cálculo automático do valor no formulário durante a digitação dos kg e o avanço de status com 1 único clique no grid aceleram a rotina e eliminam completamente a necessidade de calculadoras e anotações intermediárias em papel.
 
 ---
 
@@ -39,5 +52,5 @@
 
 | ID | Descrição | Motivo da Decisão | Prioridade | Plano de Tratamento |
 | :--- | :--- | :--- | :--- | :--- |
-| **DT-01** | Paginação na Listagem de Clientes | Para a Sprint 1, a base inicial comporta dezenas de clientes sem impacto perceptível. | Baixa | Adicionar `LIMIT/OFFSET` ou paginação virtual quando o volume ultrapassar 200 clientes. |
-| **DT-02** | Extração e Sincronização dos Serviços da Planilha Real | A planilha modelo foi adicionada no final da Sprint 1 em `Assets/Exemplo Planilha.xlsx`. | Média | Analisar as abas da planilha na Sprint 2 para pré-carregar os nomes reais dos serviços da torrefação no banco SQLite. |
+| **DT-01** | Paginação na Listagem de Clientes | Volume inicial pequeno. | Baixa | Adicionar paginação quando base superar 200 clientes. |
+| **DT-02** | Importação Opcional de Histórico Excel | A planilha `Assets/Exemplo Planilha.xlsx` possui histórico de meses anteriores. | Média | Criar script opcional na Sprint 4 para importar dados históricos para quem não quer redigitar meses passados. |

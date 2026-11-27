@@ -46,7 +46,8 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
 
 ---
 
-### 🟢 Sprint 2: Fluxo Operacional da Torrefação (Lançamento de OS e Grid de Status)
+### 🟢 Sprint 2: Fluxo Operacional da Torrefação (Lançamento de OS e Grid de Status) [CONCLUÍDA]
+* **Status:** Concluída com sucesso (Commit `a8970cd`).
 * **Meta da Sprint:** Substituir o caderninho físico e a planilha no momento da chegada do café, permitindo registrar ordens de serviço com cálculo automático de valor e acompanhamento visual por cores.
 * **Escopo de Histórias:**
   * `US-02.1`: Lançamento de Ordem de Serviço (Seleção de cliente, serviço, peso verde, cálculo automático de preço, desconto e campo de anotações).
@@ -57,7 +58,7 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
   * Filtros por Mês/Ano e busca rápida por nome de cliente.
 * **Entregáveis:**
   * Tela principal da torrefação com lançamento rápido de café recebido e visualização idêntica à semântica da planilha original.
-* **Marcos de Conclusão (Milestone M2):** O caderninho físico e a planilha do Excel deixam de ser necessários para o registro diário da torrefação.
+* **Marcos de Conclusão (Milestone M2 Alcançado):** O caderninho físico e a planilha do Excel deixam de ser necessários para o registro diário da torrefação.
 * **Riscos e Mitigações:**
   * *Risco:* Lentidão no cadastro em dias com grande volume de sacas chegando.
   * *Mitigação:* Atalhos de teclado (Enter para avançar campo) e foco automático no formulário.

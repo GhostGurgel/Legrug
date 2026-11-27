@@ -1,6 +1,11 @@
 # Pasta privada de governança e memória de IA (NÃO subir para o GitHub)
 .ai/
 
+# Dados reais de negócio, planilhas, assets privados e importador local (NÃO subir)
+Assets/
+data/
+src/infrastructure/database/import_complete_from_excel.py
+
 # Ambientes virtuais e pacotes Python
 venv/
 .venv/

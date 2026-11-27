@@ -586,8 +586,8 @@ async function carregarRelatorioMensal() {
                 <td style="color:#D32F2F;">${m.valor_pendente_formatado}</td>
                 <td><strong>${m.valor_total_formatado}</strong></td>
                 <td>
-                    <div style="background:#EAECEF;border-radius:4px;height:12px;width:100%;overflow:hidden;">
-                        <div style="background:var(--accent-coffee);height:100%;width:${m.pct_barra}%;"></div>
+                    <div style="background:var(--bg-surface-alt);border-radius:4px;height:12px;width:100%;overflow:hidden;">
+                        <div style="background:var(--accent-terracotta);height:100%;width:${m.pct_barra}%;"></div>
                     </div>
                 </td>
             `;
@@ -618,8 +618,8 @@ async function carregarRelatorioClientes() {
         chipsDiv.innerHTML = '';
         por_servico.forEach(s => {
             chipsDiv.innerHTML += `
-                <div style="background:#F7F3E9;border:1px solid #D7CCC8;border-radius:6px;padding:8px 12px;font-size:12px;">
-                    <strong>${escapeHtml(s.servico_nome)}</strong>: ${s.qtd_lotes} lotes • ${s.peso_formatado} • <strong style="color:var(--accent-coffee);">${s.valor_formatado}</strong>
+                <div style="background:var(--accent-ochre-soft);border:1px solid var(--border-kraft);border-radius:6px;padding:8px 12px;font-size:12px;">
+                    <strong>${escapeHtml(s.servico_nome)}</strong>: ${s.qtd_lotes} lotes • ${s.peso_formatado} • <strong style="color:var(--accent-terracotta);">${s.valor_formatado}</strong>
                 </div>
             `;
         });

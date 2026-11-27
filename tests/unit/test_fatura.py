@@ -35,12 +35,12 @@ def test_renderer_usa_template_oficial_e_injeta_json():
     renderer = NotaCobrancaRenderer()
     html = renderer.renderizar_html({
         "numero_nota": "OS-2026-0001",
-        "cliente_nome": "Bonanza",
+        "cliente_nome": "Produtor Exemplo",
         "valor_liquido_formatado": "R$ 1.106,25",
         "itens": [],
     })
     assert "OS-2026-0001" in html
-    assert "Bonanza" in html
+    assert "Produtor Exemplo" in html
     assert "GRÃO A DOIS HUNTERS" in html
 
 

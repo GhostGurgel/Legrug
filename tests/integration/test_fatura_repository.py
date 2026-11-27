@@ -33,7 +33,7 @@ def ambiente_faturamento():
     o_repo = SqliteOrdemServicoRepository(db)
     f_repo = SqliteFaturaRepository(db)
 
-    cliente = c_repo.salvar(Cliente(nome="Bonanza", tipo=TipoCliente.MENSALISTA, telefone="32 99862-5660"))
+    cliente = c_repo.salvar(Cliente(nome="Produtor Exemplo", tipo=TipoCliente.MENSALISTA, telefone="(00) 00000-0000"))
     servico = s_repo.salvar(TipoServico(nome="T Promo", preco_kg_verde=Decimal("5.00")))
 
     ordem_ids = []

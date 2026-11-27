@@ -25,7 +25,7 @@ def test_estorno_imutavel_preserva_registro_e_grava_auditoria():
     o_r = SqliteOrdemServicoRepository(db)
     f_r = SqliteFaturaRepository(db)
 
-    cli = c_r.salvar(Cliente(nome="Fazenda Bonanza", tipo=TipoCliente.MENSALISTA))
+    cli = c_r.salvar(Cliente(nome="Produtor Exemplo", tipo=TipoCliente.MENSALISTA))
     srv = s_r.salvar(TipoServico(nome="T", preco_kg_verde=Decimal("6.00")))
     os1 = o_r.salvar(
         OrdemServico(

@@ -29,7 +29,7 @@ def test_relatorios_e_csv_e_rendimento():
     rel_repo = SqliteRelatorioRepository(db)
     rend_repo = SqliteRendimentoRepository(db)
 
-    cli = c_repo.salvar(Cliente(nome="Bonanza", tipo=TipoCliente.MENSALISTA))
+    cli = c_repo.salvar(Cliente(nome="Produtor Exemplo", tipo=TipoCliente.MENSALISTA))
     srv = s_repo.salvar(TipoServico(nome="T Promo", preco_kg_verde=Decimal("5.00")))
     o_repo.salvar(
         OrdemServico(
@@ -48,7 +48,7 @@ def test_relatorios_e_csv_e_rendimento():
     assert mensal["resumo"]["total_pago_formatado"] == "R$ 300,00"
 
     csv_out = rel_uc.exportar_clientes_csv(ano=2026)
-    assert "Bonanza" in csv_out
+    assert "Produtor Exemplo" in csv_out
     assert "R$ 300,00" in csv_out
 
     rend_uc = GerenciarRendimentoUseCase(rend_repo)

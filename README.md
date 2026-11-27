@@ -1,13 +1,15 @@
-# Legrug — Sistema de Gestão de Torrefação (v1.0.0)
+# Legrug — Sistema de Gestão de Torrefação (v2.0 — Fase 1)
 
-Sistema desktop offline para administração operacional da **Grão a Dois Torrefação**, substituindo cadernos físicos e planilhas manuais por um fluxo completo e automatizado:
+Sistema desktop offline (Windows nativo via `pywebview`) para administração operacional de torrefações de café, substituindo cadernos físicos e planilhas manuais por um fluxo completo, auditável e preparado para evolução multi-tenant:
 
-* **📋 Quadro Operacional Mensal Colorido:** Lançamento de café verde com cálculo em tempo real, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
+* **📋 Quadro Operacional Mensal Colorido:** Lançamento de café verde com autocomplete de cliente, cálculo em tempo real, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
 * **👥 Gestão de Clientes & 💲 Tabela de Preços:** Cadastro de clientes avulsos e mensalistas, além de serviços parametrizáveis por kg de café verde.
-* **💰 Faturamento em Lote & Nota Personalizada (HTML/CSS/JS ➔ PDF):** Fechamento consolidado mensal com baixa atômica em lote e nota A4 estilizada com a identidade oficial **Grão a Dois Hunters**, chave PIX editável e fallback seguro.
+* **💰 Faturamento em Lote & Nota Personalizada (HTML/CSS/JS ➔ PDF):** Fechamento consolidado mensal com baixa atômica em lote, menu contextual (`⋮`) e nota A4 estilizada com chave PIX editável e fallback seguro.
 * **📊 Relatórios Gerenciais + Excel (CSV):** Faturamento bruto mês a mês, ranking de clientes, distribuição por tipo de serviço e exportação CSV UTF-8 compatível com Excel.
 * **🔥 Rendimento de Torra (Quebra %):** Módulo desacoplado para apuração de perda de peso pós-torra sem interferir na cobrança.
-* **🛡️ Backup & Restauração em 1 Clique:** Snapshots atômicos via SQLite `VACUUM INTO`, download `.db` e restauração com cópia preventiva automática.
+* **🛡️ Integridade Contábil (Zero `DELETE`) & Auditoria (`audit_log`):** Cancelamentos operacionais de OS, faturas e rendimentos são executados como **estorno imutável** com justificativa e trilha de auditoria consultável.
+* **💾 Backup Automático Diário & Restauração Segura:** Snapshot automático diário (`auto_backup_YYYYMMDD.db`, retenção de 30 dias) na abertura do app via `VACUUM INTO`, além de backup/restauração manual em 1 clique com cópia preventiva automática.
+* **🏢 Fundação Multi-Tenant (`empresa_id`):** Schema migrado com tabela `empresas` e coluna `empresa_id` para suportar evolução comercial SaaS sem reescrita do domínio.
 
 ---
 
@@ -24,34 +26,35 @@ Sistema desktop offline para administração operacional da **Grão a Dois Torre
 ## 📂 Estrutura de Diretórios
 
 ```
-TorrefadorADM/
-├── .ai/                       # Comandos e artefatos de memória do framework AI-SDLC (DNA, Backlog, Roadmap, Guia, Journal)
-├── Assets/                    # Logo, identidade visual e planilha original de referência
+Legrug/
+├── legrug_launcher.py         # Ponto de entrada para empacotamento PyInstaller (legrug.exe)
 ├── src/                       # Código-fonte da aplicação
-│   ├── config.py              # Diretórios, banco e caminhos da aplicação
+│   ├── config.py              # Diretórios, banco e caminhos compatíveis com PyInstaller
+│   ├── shared/                # Componentes transversais (TenantContext)
 │   ├── domain/                # Camada de Domínio Pura (Entidades, Enums, Interfaces)
 │   │   ├── models/            # Dataclasses de negócio
-│   │   ├── enums/             # StatusServico (ParaFazer, Feito, Pago)
+│   │   ├── enums/             # StatusServico (ParaFazer, Feito, Pago) e TipoCliente
 │   │   └── repositories/      # Interfaces abstratas
 │   ├── application/           # Camada de Aplicação (Casos de Uso e DTOs)
 │   │   ├── use_cases/         # Orquestração das regras de negócio
 │   │   └── dtos/              # Objetos de transferência de dados
-│   ├── infrastructure/        # Camada de Infraestrutura (SQLite, Exportação PDF)
-│   │   ├── database/          # Conexão e scripts SQL do SQLite
-│   │   ├── repositories/      # Implementações concretas dos repositórios
+│   ├── infrastructure/        # Camada de Infraestrutura (SQLite, Backup, Exportação PDF)
+│   │   ├── database/          # Conexão WAL, migrações v2, audit_log e BackupService
+│   │   ├── repositories/      # Implementações concretas dos repositórios SQLite
 │   │   └── pdf/               # Motor de conversão HTML para PDF
-│   └── presentation/          # Camada de Apresentação Desktop (HTML/CSS/JS)
-│       ├── app.py             # Ponto de entrada da aplicação
+│   └── presentation/          # Camada de Apresentação Desktop (HTML/CSS/JS + ThreadingHTTPServer)
+│       ├── app.py             # Ponto de entrada desktop (pywebview / fallback browser)
+│       ├── server.py          # API REST local e servidor de arquivos estáticos
 │       ├── templates/         # Telas da interface gráfica
 │       ├── static/            # Folhas de estilo (CSS) e scripts (JS)
 │       └── print_templates/   # Modelos editáveis da Nota de Cobrança
 ├── tests/                     # Bateria de testes automatizados
 │   ├── unit/                  # Testes unitários puros de domínio
-│   └── integration/           # Testes de integração com SQLite e arquivos
+│   └── integration/           # Testes de integração com SQLite, estorno e backup
 ├── requirements.txt           # Dependências de produção
 ├── requirements-dev.txt       # Dependências de desenvolvimento e testes
 ├── pyproject.toml             # Configuração do pytest, ruff e mypy
-├── .gitignore                 # Arquivos ignorados pelo controle de versão
+├── .gitignore                 # Ignora .ai/, Assets/, data/, backups/ e importadores locais
 └── README.md                  # Este documento
 ```
 
@@ -63,12 +66,12 @@ TorrefadorADM/
 * Python 3.10 ou superior instalado no Windows (validado em Python 3.12).
 
 ### 2. Executar o Aplicativo Imediatamente
-* **Pelo Executável (Duplo Clique no Windows):** basta executar `legrug.exe` na raiz do projeto.
+* **Pelo Executável (Duplo Clique no Windows):** basta executar `legrug.exe` na raiz do projeto (janela nativa via `pywebview`).
 * **Ou pelo terminal Python (Zero Dependências Externas):**
 ```powershell
 python -m src.presentation.app
 ```
-O sistema iniciará o servidor local em `http://127.0.0.1:8080` e abrirá automaticamente o **Legrug** no navegador (ou em janela nativa caso `pywebview` esteja instalado).
+O sistema aloca automaticamente uma **porta local livre exclusiva** em `http://127.0.0.1:<porta>`, executa o backup automático diário e abre o **Legrug** em janela nativa (ou no navegador padrão caso `pywebview` não esteja instalado).
 
 ### 2.1. Como Gerar/Recompilar o `legrug.exe` (Janela Nativa Windows)
 ```powershell
@@ -77,13 +80,7 @@ python -m PyInstaller --noconfirm --onefile --windowed --name legrug --add-data 
 Copy-Item dist\legrug.exe .\legrug.exe -Force
 ```
 
-### 3. Importar Dados Históricos da Planilha (Opcional)
-Para consolidar clientes, tabela de preços e ordens históricas a partir de `Assets/Exemplo Planilha.xlsx`:
-```powershell
-python -m src.infrastructure.database.import_complete_from_excel
-```
-
-### 4. Ambiente Virtual e Dependências de Desenvolvimento (Testes / Qualidade)
+### 3. Ambiente Virtual e Dependências de Desenvolvimento (Testes / Qualidade)
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1

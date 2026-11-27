@@ -25,7 +25,7 @@ def db_completo():
     s_repo = SqliteTipoServicoRepository(db)
 
     # Cadastrar cliente e serviço de teste
-    c = c_repo.salvar(Cliente(nome="Fazenda Bonanza", tipo=TipoCliente.MENSALISTA))
+    c = c_repo.salvar(Cliente(nome="Produtor Exemplo", tipo=TipoCliente.MENSALISTA))
     s = s_repo.salvar(TipoServico(nome="Torra + Moagem", preco_kg_verde=Decimal("4.80")))
     return db, c.id, s.id
 
@@ -69,5 +69,5 @@ def test_persistencia_ordem_servico(db_completo):
     # Consulta com detalhes (Join)
     detalhes = repo.listar_com_detalhes(mes=11, ano=2026)
     assert len(detalhes) == 1
-    assert detalhes[0]["cliente_nome"] == "Fazenda Bonanza"
+    assert detalhes[0]["cliente_nome"] == "Produtor Exemplo"
     assert detalhes[0]["servico_nome"] == "Torra + Moagem"

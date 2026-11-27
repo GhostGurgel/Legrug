@@ -12,6 +12,13 @@ def _subir_servidor_disponivel(porta_padrao: int = 0):
 
 
 def main() -> None:
+    # Backup automático diário silencioso (Fase 1 — Legrug v2.0)
+    try:
+        from src.infrastructure.database.backup_service import BackupService
+        BackupService().executar_backup_automatico_diario(manter_ultimos=30)
+    except Exception:
+        pass
+
     # Em modo desktop nativo, porta 0 garante porta exclusiva livre sem colisão com outros apps
     server, porta = _subir_servidor_disponivel(0)
     url = f"http://127.0.0.1:{porta}"

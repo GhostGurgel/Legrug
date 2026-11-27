@@ -74,10 +74,13 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                 ordem.atualizado_em = datetime.fromisoformat(agora)
         return ordem
 
-    def buscar_por_id(self, ordem_id: int) -> Optional[OrdemServico]:
+    def buscar_por_id(self, ordem_id: int, empresa_id: int = 1) -> Optional[OrdemServico]:
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM ordens_servico WHERE id = ?", (ordem_id,))
+            cursor.execute(
+                "SELECT * FROM ordens_servico WHERE id = ? AND empresa_id = ? AND estornado = 0",
+                (ordem_id, empresa_id),
+            )
             row = cursor.fetchone()
             if not row:
                 return None
@@ -89,9 +92,10 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
         ano: Optional[int] = None,
         cliente_id: Optional[int] = None,
         status: Optional[StatusServico] = None,
+        empresa_id: int = 1,
     ) -> List[OrdemServico]:
-        query = "SELECT * FROM ordens_servico WHERE 1=1"
-        params: List[Any] = []
+        query = "SELECT * FROM ordens_servico WHERE empresa_id = ? AND estornado = 0"
+        params: List[Any] = [empresa_id]
 
         if mes is not None and ano is not None:
             mes_str = f"{ano:04d}-{mes:02d}%"
@@ -124,8 +128,9 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
         ano: Optional[int] = None,
         cliente_id: Optional[int] = None,
         status: Optional[StatusServico] = None,
+        empresa_id: int = 1,
     ) -> List[Dict[str, Any]]:
-        """Retorna as ordens com dados do cliente e serviço em uma única consulta otimizada."""
+        """Retorna as ordens ativas (não estornadas) com dados do cliente e serviço."""
         query = """
             SELECT 
                 o.*,
@@ -135,9 +140,9 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
             FROM ordens_servico o
             INNER JOIN clientes c ON o.cliente_id = c.id
             INNER JOIN tipos_servico s ON o.tipo_servico_id = s.id
-            WHERE 1=1
+            WHERE o.empresa_id = ? AND o.estornado = 0
         """
-        params: List[Any] = []
+        params: List[Any] = [empresa_id]
 
         if mes is not None and ano is not None:
             mes_str = f"{ano:04d}-{mes:02d}%"
@@ -176,11 +181,25 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                 return None
         return self.buscar_por_id(ordem_id)
 
-    def excluir(self, ordem_id: int) -> bool:
+    def excluir(self, ordem_id: int, motivo: str = "Estorno operacional", empresa_id: int = 1) -> bool:
+        """REGRA LEGRUG v2: Zero DELETE físico — realiza estorno imutável com auditoria."""
+        agora = datetime.now().isoformat()
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM ordens_servico WHERE id = ?", (ordem_id,))
-            return cursor.rowcount > 0
+            cursor.execute(
+                """
+                UPDATE ordens_servico
+                SET estornado = 1, estornado_em = ?, motivo_estorno = ?, atualizado_em = ?
+                WHERE id = ? AND empresa_id = ? AND estornado = 0
+                """,
+                (agora, motivo, agora, ordem_id, empresa_id),
+            )
+            if cursor.rowcount > 0:
+                self.db_manager.registrar_auditoria(
+                    conn, "ordem_servico", ordem_id, "ESTORNO", motivo=motivo, empresa_id=empresa_id
+                )
+                return True
+            return False
 
     @staticmethod
     def _mapear_linha(row: Any) -> OrdemServico:

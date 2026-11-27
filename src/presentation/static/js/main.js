@@ -62,6 +62,7 @@ function initNavigation() {
                 carregarRendimentos();
             } else if (tab === 'backup') {
                 carregarBackups();
+                carregarAuditoria();
             }
         });
     });
@@ -208,16 +209,17 @@ async function ciclarStatus(ordemId, statusAtual) {
 }
 
 async function excluirOrdem(ordemId) {
-    if (!confirm('Deseja realmente excluir este registro de serviço?')) return;
+    const motivo = prompt('Informe o motivo do estorno deste serviço (o histórico será preservado na auditoria):', 'Lançamento duplicado / incorreto');
+    if (motivo === null) return;
     try {
-        const res = await fetch(`/api/ordens/${ordemId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/ordens/${ordemId}?motivo=${encodeURIComponent(motivo)}`, { method: 'DELETE' });
         const data = await res.json();
         if (data.sucesso) {
-            mostrarToast('Registro de serviço removido!');
+            mostrarToast('Serviço estornado e registrado na auditoria!');
             carregarOrdensDoMes();
         }
     } catch (e) {
-        alert('Erro ao excluir ordem.');
+        alert('Erro ao estornar ordem.');
     }
 }
 
@@ -800,6 +802,35 @@ async function criarBackupAgora() {
     }
 }
 
+async function carregarAuditoria() {
+    const tbody = document.getElementById('audit-table-body');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/auditoria');
+        const data = await res.json();
+        if (!data.sucesso) return;
+        tbody.innerHTML = '';
+        if (data.dados.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-secondary);">Nenhum evento de estorno registrado.</td></tr>';
+            return;
+        }
+        data.dados.forEach(ev => {
+            const tr = document.createElement('tr');
+            const dt = (ev.criado_em || '').replace('T', ' ').slice(0, 19);
+            tr.innerHTML = `
+                <td>${escapeHtml(dt)}</td>
+                <td><strong>${escapeHtml(ev.entidade)}</strong></td>
+                <td>#${ev.entidade_id}</td>
+                <td><span class="badge" style="background:#FFEBEE;color:#C62828;">${escapeHtml(ev.acao)}</span></td>
+                <td>${escapeHtml(ev.motivo || '-')}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error('Erro ao carregar auditoria:', e);
+    }
+}
+
 async function restaurarBackup(arquivo) {
     if (!confirm(`ATENÇÃO: Restaurar o banco para "${arquivo}"?\n\nUma cópia preventiva automática do estado atual será criada antes da restauração.`)) {
         return;
@@ -1160,22 +1191,21 @@ function normalizarTexto(texto) {
 // ==================== EXCLUSÃO DE NOTA / FATURA ====================
 
 async function excluirFatura(faturaId, numeroNota) {
-    if (!confirm(`Deseja realmente excluir a nota ${numeroNota}?\n\nAs ordens de serviço vinculadas voltarão a ficar livres para novo faturamento.`)) {
-        return;
-    }
+    const motivo = prompt(`Informe o motivo do estorno da nota ${numeroNota}:\n(As ordens vinculadas voltarão a ficar livres para novo faturamento)`, 'Revisão de cobrança');
+    if (motivo === null) return;
     try {
-        const res = await fetch(`/api/faturas/${faturaId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/faturas/${faturaId}?motivo=${encodeURIComponent(motivo)}`, { method: 'DELETE' });
         const data = await res.json();
         if (data.sucesso) {
-            mostrarToast(`Nota ${numeroNota} excluída com sucesso!`);
+            mostrarToast(`Nota ${numeroNota} estornada e registrada na auditoria!`);
             carregarHistoricoFaturas();
             carregarPendentesFaturamento();
             carregarOrdensDoMes();
         } else {
-            alert(data.erro || 'Erro ao excluir nota.');
+            alert(data.erro || 'Erro ao estornar nota.');
         }
     } catch (e) {
-        alert('Falha de comunicação ao excluir nota.');
+        alert('Falha de comunicação ao estornar nota.');
     }
 }
 

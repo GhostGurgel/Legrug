@@ -551,6 +551,30 @@
                         </table>
                     </div>
                 </div>
+
+                <!-- Trilha de Auditoria e Estornos (Imutável) -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Trilha de Auditoria &amp; Estornos (Histórico Imutável)</div>
+                        <span class="badge badge-avulso">Zero exclusão física • Somente estorno</span>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 155px;">Data / Hora</th>
+                                    <th style="width: 150px;">Entidade</th>
+                                    <th style="width: 80px;">ID</th>
+                                    <th style="width: 110px;">Ação</th>
+                                    <th>Motivo do Estorno</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-table-body">
+                                <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-secondary);">Nenhum evento de estorno registrado.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
     </main>

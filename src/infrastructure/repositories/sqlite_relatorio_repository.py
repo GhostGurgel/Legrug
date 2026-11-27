@@ -45,14 +45,14 @@ class SqliteRendimentoRepository(RendimentoRepository):
             registro.criado_em = datetime.fromisoformat(agora)
         return registro
 
-    def listar_todos(self, cliente_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    def listar_todos(self, cliente_id: Optional[int] = None, empresa_id: int = 1) -> List[Dict[str, Any]]:
         query = """
             SELECT r.*, c.nome AS cliente_nome
             FROM registros_rendimento r
             LEFT JOIN clientes c ON r.cliente_id = c.id
-            WHERE 1=1
+            WHERE r.empresa_id = ? AND r.estornado = 0
         """
-        params: List[Any] = []
+        params: List[Any] = [empresa_id]
         if cliente_id is not None:
             query += " AND r.cliente_id = ?"
             params.append(cliente_id)
@@ -63,11 +63,25 @@ class SqliteRendimentoRepository(RendimentoRepository):
             cursor.execute(query, params)
             return [dict(row) for row in cursor.fetchall()]
 
-    def excluir(self, registro_id: int) -> bool:
+    def excluir(self, registro_id: int, motivo: str = "Estorno de registro de rendimento", empresa_id: int = 1) -> bool:
+        """REGRA LEGRUG v2: Zero DELETE físico — realiza estorno imutável com auditoria."""
+        agora = datetime.now().isoformat()
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM registros_rendimento WHERE id = ?", (registro_id,))
-            return cursor.rowcount > 0
+            cursor.execute(
+                """
+                UPDATE registros_rendimento
+                SET estornado = 1, estornado_em = ?, motivo_estorno = ?
+                WHERE id = ? AND empresa_id = ? AND estornado = 0
+                """,
+                (agora, motivo, registro_id, empresa_id),
+            )
+            if cursor.rowcount > 0:
+                self.db_manager.registrar_auditoria(
+                    conn, "registro_rendimento", registro_id, "ESTORNO", motivo=motivo, empresa_id=empresa_id
+                )
+                return True
+            return False
 
 
 class SqliteRelatorioRepository(RelatorioRepository):
@@ -76,8 +90,8 @@ class SqliteRelatorioRepository(RelatorioRepository):
     def __init__(self, db_manager: DatabaseManager) -> None:
         self.db_manager = db_manager
 
-    def faturamento_mensal(self, ano: int) -> List[Dict[str, Any]]:
-        """Retorna todas as ordens do ano para agregação exata com Decimal na aplicação."""
+    def faturamento_mensal(self, ano: int, empresa_id: int = 1) -> List[Dict[str, Any]]:
+        """Retorna todas as ordens ativas (não estornadas) do ano para agregação exata."""
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -85,23 +99,23 @@ class SqliteRelatorioRepository(RelatorioRepository):
                 SELECT strftime('%m', data_entrada) AS mes,
                        peso_kg_verde, preco_unitario_congelado, desconto, status
                 FROM ordens_servico
-                WHERE data_entrada LIKE ?
+                WHERE empresa_id = ? AND estornado = 0 AND data_entrada LIKE ?
                 """,
-                (f"{ano:04d}-%",),
+                (empresa_id, f"{ano:04d}-%"),
             )
             return [dict(r) for r in cursor.fetchall()]
 
     def faturamento_por_cliente(
-        self, ano: Optional[int] = None, mes: Optional[int] = None
+        self, ano: Optional[int] = None, mes: Optional[int] = None, empresa_id: int = 1
     ) -> List[Dict[str, Any]]:
         query = """
             SELECT o.cliente_id, c.nome AS cliente_nome, c.tipo AS cliente_tipo,
                    o.peso_kg_verde, o.preco_unitario_congelado, o.desconto, o.status
             FROM ordens_servico o
             INNER JOIN clientes c ON o.cliente_id = c.id
-            WHERE 1=1
+            WHERE o.empresa_id = ? AND o.estornado = 0
         """
-        params: List[Any] = []
+        params: List[Any] = [empresa_id]
         if ano and mes:
             query += " AND o.data_entrada LIKE ?"
             params.append(f"{ano:04d}-{mes:02d}%")
@@ -115,16 +129,16 @@ class SqliteRelatorioRepository(RelatorioRepository):
             return [dict(r) for r in cursor.fetchall()]
 
     def servicos_por_tipo(
-        self, ano: Optional[int] = None, mes: Optional[int] = None, cliente_id: Optional[int] = None
+        self, ano: Optional[int] = None, mes: Optional[int] = None, cliente_id: Optional[int] = None, empresa_id: int = 1
     ) -> List[Dict[str, Any]]:
         query = """
             SELECT s.nome AS servico_nome,
                    o.peso_kg_verde, o.preco_unitario_congelado, o.desconto, o.status
             FROM ordens_servico o
             INNER JOIN tipos_servico s ON o.tipo_servico_id = s.id
-            WHERE 1=1
+            WHERE o.empresa_id = ? AND o.estornado = 0
         """
-        params: List[Any] = []
+        params: List[Any] = [empresa_id]
         if ano and mes:
             query += " AND o.data_entrada LIKE ?"
             params.append(f"{ano:04d}-{mes:02d}%")
@@ -141,7 +155,7 @@ class SqliteRelatorioRepository(RelatorioRepository):
             return [dict(r) for r in cursor.fetchall()]
 
     def detalhamento_cliente(
-        self, cliente_id: int, ano: Optional[int] = None, mes: Optional[int] = None
+        self, cliente_id: int, ano: Optional[int] = None, mes: Optional[int] = None, empresa_id: int = 1
     ) -> List[Dict[str, Any]]:
         query = """
             SELECT o.id, o.data_entrada, c.nome AS cliente_nome, s.nome AS servico_nome,
@@ -149,9 +163,9 @@ class SqliteRelatorioRepository(RelatorioRepository):
             FROM ordens_servico o
             INNER JOIN clientes c ON o.cliente_id = c.id
             INNER JOIN tipos_servico s ON o.tipo_servico_id = s.id
-            WHERE o.cliente_id = ?
+            WHERE o.cliente_id = ? AND o.empresa_id = ? AND o.estornado = 0
         """
-        params: List[Any] = [cliente_id]
+        params: List[Any] = [cliente_id, empresa_id]
         if ano and mes:
             query += " AND o.data_entrada LIKE ?"
             params.append(f"{ano:04d}-{mes:02d}%")

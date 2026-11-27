@@ -128,7 +128,7 @@ class SqliteFaturaRepository(FaturaRepository):
                 pago_em=datetime.fromisoformat(agora),
             )
 
-    def buscar_por_id(self, fatura_id: int) -> Optional[Dict[str, Any]]:
+    def buscar_por_id(self, fatura_id: int, empresa_id: int = 1) -> Optional[Dict[str, Any]]:
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -137,14 +137,14 @@ class SqliteFaturaRepository(FaturaRepository):
                        c.email AS cliente_email, c.tipo AS cliente_tipo
                 FROM faturas_cobranca f
                 INNER JOIN clientes c ON f.cliente_id = c.id
-                WHERE f.id = ?
+                WHERE f.id = ? AND f.empresa_id = ? AND f.estornado = 0
                 """,
-                (fatura_id,),
+                (fatura_id, empresa_id),
             )
             row = cursor.fetchone()
             return dict(row) if row else None
 
-    def buscar_itens_da_fatura(self, fatura_id: int) -> List[Dict[str, Any]]:
+    def buscar_itens_da_fatura(self, fatura_id: int, empresa_id: int = 1) -> List[Dict[str, Any]]:
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -152,22 +152,22 @@ class SqliteFaturaRepository(FaturaRepository):
                 SELECT o.*, s.nome AS servico_nome
                 FROM ordens_servico o
                 INNER JOIN tipos_servico s ON o.tipo_servico_id = s.id
-                WHERE o.fatura_id = ?
+                WHERE o.fatura_id = ? AND o.empresa_id = ? AND o.estornado = 0
                 ORDER BY o.data_entrada ASC, o.id ASC
                 """,
-                (fatura_id,),
+                (fatura_id, empresa_id),
             )
             return [dict(r) for r in cursor.fetchall()]
 
-    def listar_todas(self, cliente_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    def listar_todas(self, cliente_id: Optional[int] = None, empresa_id: int = 1) -> List[Dict[str, Any]]:
         query = """
             SELECT f.*, c.nome AS cliente_nome,
-                   (SELECT COUNT(*) FROM ordens_servico o WHERE o.fatura_id = f.id) AS qtd_itens
+                   (SELECT COUNT(*) FROM ordens_servico o WHERE o.fatura_id = f.id AND o.estornado = 0) AS qtd_itens
             FROM faturas_cobranca f
             INNER JOIN clientes c ON f.cliente_id = c.id
-            WHERE 1=1
+            WHERE f.empresa_id = ? AND f.estornado = 0
         """
-        params: List[Any] = []
+        params: List[Any] = [empresa_id]
         if cliente_id is not None:
             query += " AND f.cliente_id = ?"
             params.append(cliente_id)
@@ -178,17 +178,29 @@ class SqliteFaturaRepository(FaturaRepository):
             cursor.execute(query, params)
             return [dict(r) for r in cursor.fetchall()]
 
-    def excluir(self, fatura_id: int) -> bool:
-        """Exclui a fatura e limpa fatura_id nas ordens vinculadas na mesma transação."""
+    def excluir(self, fatura_id: int, motivo: str = "Estorno de nota de cobrança", empresa_id: int = 1) -> bool:
+        """REGRA LEGRUG v2: Estorno atômico da fatura (zero DELETE físico) + desvinculação das OSs."""
         agora = datetime.now().isoformat()
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "UPDATE ordens_servico SET fatura_id = NULL, atualizado_em = ? WHERE fatura_id = ?",
-                (agora, fatura_id),
+                "UPDATE ordens_servico SET fatura_id = NULL, atualizado_em = ? WHERE fatura_id = ? AND empresa_id = ?",
+                (agora, fatura_id, empresa_id),
             )
-            cursor.execute("DELETE FROM faturas_cobranca WHERE id = ?", (fatura_id,))
-            return cursor.rowcount > 0
+            cursor.execute(
+                """
+                UPDATE faturas_cobranca
+                SET status = 'ESTORNADA', estornado = 1, estornado_em = ?, motivo_estorno = ?
+                WHERE id = ? AND empresa_id = ? AND estornado = 0
+                """,
+                (agora, motivo, fatura_id, empresa_id),
+            )
+            if cursor.rowcount > 0:
+                self.db_manager.registrar_auditoria(
+                    conn, "fatura_cobranca", fatura_id, "ESTORNO", motivo=motivo, empresa_id=empresa_id
+                )
+                return True
+            return False
 
     def obter_config_empresa(self) -> Dict[str, str]:
         with self.db_manager.session() as conn:

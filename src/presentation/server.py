@@ -218,6 +218,10 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             backups = backup_service.listar_backups()
             self._responder_json({"sucesso": True, "dados": backups})
             return
+        elif path == "/api/auditoria":
+            eventos = db_manager.listar_auditoria(limite=100)
+            self._responder_json({"sucesso": True, "dados": eventos})
+            return
         elif path.startswith("/api/backups/download/"):
             try:
                 arquivo = urllib.parse.unquote(path[len("/api/backups/download/"):])
@@ -380,21 +384,25 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
 
     def do_DELETE(self) -> None:
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        motivo = query.get("motivo", [""])[0].strip()
+
         try:
             if path.startswith("/api/ordens/"):
                 ordem_id = int(path.split("/")[-1])
-                removido = ordem_use_case.excluir(ordem_id)
+                removido = ordem_use_case.excluir(ordem_id, motivo=motivo or "Estorno operacional")
                 self._responder_json({"sucesso": removido})
                 return
             elif path.startswith("/api/rendimentos/"):
                 reg_id = int(path.split("/")[-1])
-                removido = rendimento_use_case.excluir(reg_id)
+                removido = rendimento_use_case.excluir(reg_id, motivo=motivo or "Estorno de registro de rendimento")
                 self._responder_json({"sucesso": removido})
                 return
             elif path.startswith("/api/faturas/"):
                 fatura_id = int(path.split("/")[-1])
-                removido = fatura_use_case.excluir_fatura(fatura_id)
+                removido = fatura_use_case.excluir_fatura(fatura_id, motivo=motivo or "Estorno de nota de cobrança")
                 self._responder_json({"sucesso": removido})
                 return
             self.send_error(404, "Rota DELETE não encontrada")

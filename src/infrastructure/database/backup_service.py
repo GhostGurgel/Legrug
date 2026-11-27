@@ -38,6 +38,39 @@ class BackupService:
             "criado_em": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
         }
 
+    def executar_backup_automatico_diario(self, manter_ultimos: int = 30) -> Dict[str, Any]:
+        """Cria 1 snapshot automático diário na inicialização e aplica retenção dos antigos."""
+        if not self.db_path.exists():
+            return {"executado": False, "motivo": "Banco ainda não criado"}
+
+        hoje = datetime.now().strftime("%Y%m%d")
+        nome_diario = f"auto_backup_{hoje}.db"
+        destino = self.backup_dir / nome_diario
+
+        if destino.exists():
+            return {"executado": False, "arquivo": nome_diario, "motivo": "Backup automático de hoje já existe"}
+
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
+        try:
+            destino_escaped = str(destino).replace("'", "''")
+            conn.execute(f"VACUUM INTO '{destino_escaped}';")
+        finally:
+            conn.close()
+
+        # Retenção: mantém apenas os últimos N backups automáticos (nunca apaga manuais)
+        autos = sorted(self.backup_dir.glob("auto_backup_*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for antigo in autos[manter_ultimos:]:
+            try:
+                antigo.unlink()
+            except Exception:
+                pass
+
+        return {
+            "executado": True,
+            "arquivo": nome_diario,
+            "tamanho_kb": round(destino.stat().st_size / 1024, 2),
+        }
+
     def listar_backups(self) -> List[Dict[str, Any]]:
         """Lista todos os arquivos .db presentes na pasta backups/ ordenados do mais recente."""
         arquivos = sorted(

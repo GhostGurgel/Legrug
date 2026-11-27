@@ -87,5 +87,5 @@ class GerenciarRendimentoUseCase:
             "itens": itens,
         }
 
-    def excluir(self, registro_id: int) -> bool:
-        return self.rendimento_repo.excluir(registro_id)
+    def excluir(self, registro_id: int, motivo: str = "Estorno de registro de rendimento") -> bool:
+        return self.rendimento_repo.excluir(registro_id, motivo=motivo)

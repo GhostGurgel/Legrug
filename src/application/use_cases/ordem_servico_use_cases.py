@@ -114,8 +114,8 @@ class GerenciarOrdensServicoUseCase:
             servico_nome=servico.nome if servico else "",
         )
 
-    def excluir(self, ordem_id: int) -> bool:
-        return self.ordem_repo.excluir(ordem_id)
+    def excluir(self, ordem_id: int, motivo: str = "Estorno operacional") -> bool:
+        return self.ordem_repo.excluir(ordem_id, motivo=motivo)
 
     @staticmethod
     def _formatar_output(

@@ -125,9 +125,9 @@ class GerenciarFaturamentoUseCase:
             return None
         return self.obter_dados_para_nota(fatura_id)
 
-    def excluir_fatura(self, fatura_id: int) -> bool:
-        """Exclui a fatura emitida e libera as ordens vinculadas para novo faturamento."""
-        return self.fatura_repo.excluir(fatura_id)
+    def excluir_fatura(self, fatura_id: int, motivo: str = "Estorno de nota de cobrança") -> bool:
+        """Estorna a fatura emitida (sem apagar registro) e libera as ordens vinculadas."""
+        return self.fatura_repo.excluir(fatura_id, motivo=motivo)
 
     def listar_faturas(self, cliente_id: Optional[int] = None) -> List[Dict[str, Any]]:
         rows = self.fatura_repo.listar_todas(cliente_id=cliente_id)

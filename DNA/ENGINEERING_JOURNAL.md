@@ -16,10 +16,13 @@
 * **Descrição:** Operadores costumam digitar decimais com vírgula (ex.: "59,5"), gerando erro de conversão direta em tipos numéricos tradicionais.
 * **Solução:** Implementada sanitização no frontend e backend que converte dinamicamente vírgula para ponto antes do parse rigoroso para `decimal.Decimal`.
 
-### P-03: 42 Clientes Órfãos/Duplicados Remanescentes após Reimportação (Em Aberto — DT-03)
-* **Descrição:** Ao executar `import_complete_from_excel.py` após `seed_from_excel.py`, a tabela `ordens_servico` foi limpa e recriada corretamente com 493 ordens vinculadas aos 128 clientes consolidados, mas os 42 registros antigos de nomes não unificados na tabela `clientes` (ex.: `Adriano`, `Breno`, `Eliany`, `Claudineia`, `Cludineia`, `Comine`, `Edim`, `Graciele`) permaneceram na base sem nenhuma ordem vinculada (totalizando 170 clientes em vez de 128).
-* **Causa:** O script `import_complete_from_excel.py` executou `DELETE FROM ordens_servico;` sem remover os registros obsoletos da tabela `clientes`.
-* **Solução Recomendada:** Executar limpeza segura dos clientes sem ordens vinculadas que constam no mapa de aliases e unificar/remover o script obsoleto `seed_from_excel.py`.
+### P-03: 42 Clientes Órfãos/Duplicados Remanescentes após Reimportação (Resolvido na Sprint 3)
+* **Descrição:** Havia 42 registros antigos não unificados na tabela `clientes` sem ordens vinculadas.
+* **Solução Aplicada:** Limpeza executada no `torrefador.db` (base agora possui exatamente 128 clientes consolidados e 0 órfãos) e script obsoleto `seed_from_excel.py` removido.
+
+### P-04: Conexão `:memory:` no SQLite e Escala de Casas Decimais em Multiplicação (Resolvido na Sprint 3)
+* **Descrição:** Durante a validação da Sprint 3, detectou-se que: (a) `DatabaseManager(":memory:")` fechava a conexão ao fim de cada `session()`, apagando o banco em memória entre chamadas de teste; e (b) `Decimal("60.00") * Decimal("5.00")` produzia 4 casas decimais (`300.0000`).
+* **Solução Aplicada:** Mantida conexão persistente para `:memory:` em `connection.py` e aplicado `.quantize(Decimal("0.01"))` nas propriedades monetárias de `OrdemServico` e `FaturaCobranca`.
 
 ---
 
@@ -67,6 +70,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **DT-01** | Paginação na Listagem de Clientes | Base atual tem 128 clientes consolidados; renderização ainda é instantânea. | Baixa | Adicionar paginação quando a base superar 250 clientes. |
 | **DT-02** | ~~Importação Opcional de Histórico Excel~~ | Antecipada a pedido do usuário após Sprint 2. | **Concluído** | Entregue via `import_complete_from_excel.py` (493 ordens importadas). |
-| **DT-03** | Limpeza de 42 clientes órfãos no SQLite e remoção de `seed_from_excel.py` | Reimportação consolidada não apagou clientes antigos da primeira carga e manteve script duplicado. | **Alta** | Remover `seed_from_excel.py`, adicionar limpeza atômica de clientes órfãos e validar contagem exata de 128 clientes antes da Sprint 3. |
-| **DT-04** | Acoplamento indevido em `ordem_servico_use_cases.py` | Caso de uso importa `SqliteOrdemServicoRepository` (Infraestrutura) em vez da abstração `OrdemServicoRepository` (Domínio). | **Alta** | Adicionar `listar_com_detalhes` ao `Protocol` em `src/domain/repositories/ordem_servico_repository.py` e remover o import de `infrastructure` na camada `application`. |
-| **DT-05** | Execução da suíte de testes (`pytest`) no ambiente local | Pacote `pytest` ainda não instalado no Python 3.12 do ambiente Windows. | **Média** | Instalar dependências de dev (`pip install -r requirements-dev.txt`) e rodar `pytest` + `ruff` + `mypy` antes de fechar a Sprint 3. |
+| **DT-03** | ~~Limpeza de 42 clientes órfãos e remoção de `seed_from_excel.py`~~ | Saneado na Sprint 3 (`4bf4c58`). | **Concluído** | 128 clientes consolidados, 0 órfãos e script duplicado removido. |
+| **DT-04** | ~~Acoplamento indevido em `ordem_servico_use_cases.py`~~ | Saneado na Sprint 3 (`4bf4c58`). | **Concluído** | Auditoria AST confirmou **0 violações** de Clean Architecture em `domain/` e `application/`. |
+| **DT-05** | Execução da suíte de testes (`pytest`) no ambiente local | Pacote `pytest` ainda não instalado no Python 3.12 local (validação feita via script nativo). | **Média** | Instalar `requirements-dev.txt` e rodar `pytest` + `ruff` + `mypy` no fechamento da Sprint 4. |
+| **DT-06** | Prevenção de re-faturamento duplicado de OS já vinculada a fatura `EMITIDA` | Ordens vinculadas a uma fatura em aberto (`fatura_id IS NOT NULL`) continuam com status `FEITO` e ainda aparecem na seleção de pendentes. | **Média** | Na Sprint 4, exibir badge/alerta ou filtrar por `fatura_id IS NULL` na tela de pendentes para evitar gerar duas notas em aberto para a mesma OS. |

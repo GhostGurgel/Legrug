@@ -65,7 +65,8 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
 
 ---
 
-### 🟢 Sprint 3: Faturamento, Fechamento Mensal em Lote e Emissão de Notas (HTML/CSS -> PDF)
+### 🟢 Sprint 3: Faturamento, Fechamento Mensal em Lote e Emissão de Notas (HTML/CSS -> PDF) [CONCLUÍDA]
+* **Status:** Concluída com sucesso (Commit `4bf4c58`).
 * **Meta da Sprint:** Automatizar a cobrança avulsa e mensal consolidada com baixa em lote, e criar o motor de nota de cobrança personalizada em HTML exportada para PDF.
 * **Escopo de Histórias:**
   * `US-03.1`: Fechamento e baixa individual de serviço avulso.
@@ -73,8 +74,8 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
   * `US-04.1`: Template de nota em HTML/CSS/JS (com dados da torrefação, chave Pix, lista discriminada de serviços, kg, valores e total).
   * `US-04.2`: Motor de conversão do template HTML para PDF vetorial com 1 clique para envio por WhatsApp ou impressão.
 * **Entregáveis:**
-  * Módulo de faturamento completo com geração de PDF profissional da nota de serviço.
-* **Marcos de Conclusão (Milestone M3):** A montagem manual de notas de serviço e a soma no final do mês para grandes clientes é 100% automatizada.
+  * Módulo de faturamento completo com geração de PDF profissional da nota de serviço (identidade oficial Grão a Dois Hunters + fallback embutido).
+* **Marcos de Conclusão (Milestone M3 Alcançado):** A montagem manual de notas de serviço e a soma no final do mês para grandes clientes está 100% automatizada.
 * **Riscos e Mitigações:**
   * *Risco:* Falha de renderização caso a máquina do usuário não possua engine de PDF compatível.
   * *Mitigação:* Utilização de componente embutido (ex.: WebView2 nativo do Windows ou biblioteca local independente de browser).

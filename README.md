@@ -1,6 +1,13 @@
-# TorrefadorADM — Sistema de Gestão de Torrefação
+# TorrefadorADM — Sistema de Gestão de Torrefação (v1.0.0)
 
-Sistema desktop para administração operacional de torrefação de café, precificação automatizada por kg verde, controle visual de ordens de serviço (Para Fazer, Feito, Pago), fechamento mensal com baixa em lote para grandes clientes, emissão de notas personalizadas (HTML/CSS/JS exportadas para PDF) e relatórios gerenciais de faturamento.
+Sistema desktop offline para administração operacional da **Grão a Dois Torrefação**, substituindo cadernos físicos e planilhas manuais por um fluxo completo e automatizado:
+
+* **📋 Quadro Operacional Mensal Colorido:** Lançamento de café verde com cálculo em tempo real, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
+* **👥 Gestão de Clientes & 💲 Tabela de Preços:** Cadastro de clientes avulsos e mensalistas, além de serviços parametrizáveis por kg de café verde.
+* **💰 Faturamento em Lote & Nota Personalizada (HTML/CSS/JS ➔ PDF):** Fechamento consolidado mensal com baixa atômica em lote e nota A4 estilizada com a identidade oficial **Grão a Dois Hunters**, chave PIX editável e fallback seguro.
+* **📊 Relatórios Gerenciais + Excel (CSV):** Faturamento bruto mês a mês, ranking de clientes, distribuição por tipo de serviço e exportação CSV UTF-8 compatível com Excel.
+* **🔥 Rendimento de Torra (Quebra %):** Módulo desacoplado para apuração de perda de peso pós-torra sem interferir na cobrança.
+* **🛡️ Backup & Restauração em 1 Clique:** Snapshots atômicos via SQLite `VACUUM INTO`, download `.db` e restauração com cópia preventiva automática.
 
 ---
 

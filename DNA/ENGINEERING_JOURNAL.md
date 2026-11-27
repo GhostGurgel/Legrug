@@ -62,15 +62,19 @@
 * **Contexto:** Extração de 11 abas mensais e tabela de preços de `Assets/Exemplo Planilha.xlsx`.
 * **Aprendizado:** O uso direto de `zipfile` + `xml.etree.ElementTree` sobre o formato OpenXML permitiu importar 493 registros com zero dependências externas (`openpyxl`/`pandas`), mantendo o projeto leve e portátil.
 
+### L-04: Backup Atômico com `VACUUM INTO` e CSV Compatível com Excel PT-BR
+* **Contexto:** Proteção de dados locais sob SQLite WAL mode e exportação de relatórios para Excel no Windows.
+* **Aprendizado:** `VACUUM INTO` gera snapshots íntegros e compactados sem precisar interromper o servidor local; já o CSV gerado com BOM UTF-8 (`\ufeff`) e delimitador `;` abre diretamente no Excel em português preservando acentos e colunas.
+
 ---
 
 ## 4. Débitos Técnicos
 
 | ID | Descrição | Motivo | Prioridade | Plano de Tratamento |
 | :--- | :--- | :--- | :--- | :--- |
-| **DT-01** | Paginação na Listagem de Clientes | Base atual tem 128 clientes consolidados; renderização ainda é instantânea. | Baixa | Adicionar paginação quando a base superar 250 clientes. |
+| **DT-01** | Paginação na Listagem de Clientes | Base atual tem 128 clientes consolidados; renderização ainda é instantânea. | Baixa | Adicionar paginação apenas quando a base superar 250 clientes (Day 2). |
 | **DT-02** | ~~Importação Opcional de Histórico Excel~~ | Antecipada a pedido do usuário após Sprint 2. | **Concluído** | Entregue via `import_complete_from_excel.py` (493 ordens importadas). |
 | **DT-03** | ~~Limpeza de 42 clientes órfãos e remoção de `seed_from_excel.py`~~ | Saneado na Sprint 3 (`4bf4c58`). | **Concluído** | 128 clientes consolidados, 0 órfãos e script duplicado removido. |
 | **DT-04** | ~~Acoplamento indevido em `ordem_servico_use_cases.py`~~ | Saneado na Sprint 3 (`4bf4c58`). | **Concluído** | Auditoria AST confirmou **0 violações** de Clean Architecture em `domain/` e `application/`. |
-| **DT-05** | Execução da suíte de testes (`pytest`) no ambiente local | Pacote `pytest` ainda não instalado no Python 3.12 local (validação feita via script nativo). | **Média** | Instalar `requirements-dev.txt` e rodar `pytest` + `ruff` + `mypy` no fechamento da Sprint 4. |
-| **DT-06** | Prevenção de re-faturamento duplicado de OS já vinculada a fatura `EMITIDA` | Ordens vinculadas a uma fatura em aberto (`fatura_id IS NOT NULL`) continuam com status `FEITO` e ainda aparecem na seleção de pendentes. | **Média** | Na Sprint 4, exibir badge/alerta ou filtrar por `fatura_id IS NULL` na tela de pendentes para evitar gerar duas notas em aberto para a mesma OS. |
+| **DT-05** | Execução da suíte via `pytest` no ambiente local | Pacote `pytest` ainda não instalado no Python 3.12 local (validação executada via scripts nativos Python). | Baixa (Day 2) | Instalar `requirements-dev.txt` quando configurar ambiente de CI/desenvolvimento contínuo. |
+| **DT-06** | ~~Prevenção de re-faturamento duplicado de OS já vinculada a fatura `EMITIDA`~~ | Saneado na Sprint 4 (`3ce6886`). | **Concluído** | Ordens vinculadas a nota em aberto exibem badge `Já em Nota` e não vêm pré-marcadas. |

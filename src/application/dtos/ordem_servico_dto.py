@@ -11,6 +11,7 @@ class CriarOrdemServicoDTO:
     data_entrada: str  # YYYY-MM-DD
     desconto: Decimal = Decimal("0.00")
     observacoes: Optional[str] = None
+    peso_torrado_kg: Optional[Decimal] = None
 
 @dataclass
 class OrdemServicoOutputDTO:
@@ -35,3 +36,6 @@ class OrdemServicoOutputDTO:
     status: str
     status_label: str
     observacoes: Optional[str]
+    peso_torrado_kg: Optional[str] = None
+    peso_torrado_formatado: Optional[str] = None
+    quebra_percentual: Optional[str] = None

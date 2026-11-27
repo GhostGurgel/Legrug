@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS empresas (
 );
 
 INSERT OR IGNORE INTO empresas (id, nome_fantasia, cnpj, plano, ativo, criado_em)
-VALUES (1, 'Grão a Dois Torrefação', '45.343.292/0001', 'LOCAL', 1, '2026-01-01T00:00:00');
+VALUES (1, 'Minha Torrefação', '00.000.000/0001-00', 'LOCAL', 1, '2026-01-01T00:00:00');
 
 CREATE TABLE IF NOT EXISTS clientes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS ordens_servico (
     desconto TEXT NOT NULL DEFAULT '0.00',
     status TEXT NOT NULL DEFAULT 'PARA_FAZER',
     observacoes TEXT,
+    peso_torrado_kg TEXT,
     fatura_id INTEGER,
     estornado INTEGER NOT NULL DEFAULT 0,
     estornado_em TEXT,
@@ -99,14 +100,14 @@ CREATE TABLE IF NOT EXISTS configuracoes_empresa (
 );
 
 INSERT OR IGNORE INTO configuracoes_empresa (chave, valor) VALUES
-    ('nome_empresa', 'GRÃO A DOIS HUNTERS — TORREFAÇÃO'),
-    ('slogan', 'PESSOAS • HISTÓRIA • TERRITÓRIO'),
-    ('endereco', 'Rua João Lopes de Oliveira, Nº 442 — Ponte Alta de Minas, Carangola/MG'),
-    ('cnpj', '45.343.292/0001'),
-    ('telefone', '(32) 99924-1309'),
-    ('email', 'graoadois@hotmail.com'),
-    ('chave_pix', '45.343.292/0001 (CNPJ) — Grão a Dois'),
-    ('responsavel', 'Grão a Dois Torrefação');
+    ('nome_empresa', 'MINHA TORREFAÇÃO'),
+    ('slogan', 'CAFÉS ESPECIAIS • GESTÃO DE TORREFAÇÃO'),
+    ('endereco', 'Endereço não configurado'),
+    ('cnpj', '00.000.000/0001-00'),
+    ('telefone', '(00) 00000-0000'),
+    ('email', 'contato@suatorrefacao.com.br'),
+    ('chave_pix', 'Configure sua chave PIX em Dados da Nota'),
+    ('responsavel', 'Responsável pela Torrefação');
 
 CREATE TABLE IF NOT EXISTS registros_rendimento (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -155,6 +156,7 @@ MIGRACOES_V2 = [
     ("ordens_servico", "estornado", "INTEGER NOT NULL DEFAULT 0"),
     ("ordens_servico", "estornado_em", "TEXT"),
     ("ordens_servico", "motivo_estorno", "TEXT"),
+    ("ordens_servico", "peso_torrado_kg", "TEXT"),
     ("faturas_cobranca", "empresa_id", "INTEGER NOT NULL DEFAULT 1"),
     ("faturas_cobranca", "estornado", "INTEGER NOT NULL DEFAULT 0"),
     ("faturas_cobranca", "estornado_em", "TEXT"),

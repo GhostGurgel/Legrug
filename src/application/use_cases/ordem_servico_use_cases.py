@@ -46,6 +46,7 @@ class GerenciarOrdensServicoUseCase:
             desconto=Decimal(str(dto.desconto)),
             status=StatusServico.PARA_FAZER,
             observacoes=dto.observacoes.strip() if dto.observacoes else None,
+            peso_torrado_kg=Decimal(str(dto.peso_torrado_kg)) if dto.peso_torrado_kg is not None else None,
         )
 
         salvo = self.ordem_repo.salvar(ordem)
@@ -72,6 +73,14 @@ class GerenciarOrdensServicoUseCase:
             total = max(Decimal("0.00"), bruto - desc)
             st = StatusServico(r["status"])
             dt_obj = date.fromisoformat(r["data_entrada"])
+            pt_raw = r.get("peso_torrado_kg")
+            pt_dec = Decimal(pt_raw) if pt_raw is not None else None
+            quebra_str = None
+            pt_fmt = None
+            if pt_dec is not None and peso > Decimal("0.00"):
+                quebra_dec = (((peso - pt_dec) / peso) * Decimal("100")).quantize(Decimal("0.01"))
+                quebra_str = f"{quebra_dec:.2f}%".replace(".", ",")
+                pt_fmt = f"{pt_dec:.2f} kg".replace(".", ",")
 
             dto = OrdemServicoOutputDTO(
                 id=r["id"],
@@ -95,6 +104,9 @@ class GerenciarOrdensServicoUseCase:
                 status=st.value,
                 status_label=st.label,
                 observacoes=r["observacoes"],
+                peso_torrado_kg=str(pt_dec) if pt_dec is not None else None,
+                peso_torrado_formatado=pt_fmt,
+                quebra_percentual=quebra_str,
             )
             resultados.append(dto)
         return resultados
@@ -117,10 +129,37 @@ class GerenciarOrdensServicoUseCase:
     def excluir(self, ordem_id: int, motivo: str = "Estorno operacional") -> bool:
         return self.ordem_repo.excluir(ordem_id, motivo=motivo)
 
+    def atualizar_rendimento(
+        self, ordem_id: int, peso_torrado_kg: Optional[Decimal]
+    ) -> Optional[OrdemServicoOutputDTO]:
+        """Registra ou limpa o peso pós-torra opcional de uma OS (não altera cobrança)."""
+        existente = self.ordem_repo.buscar_por_id(ordem_id)
+        if not existente:
+            return None
+        if peso_torrado_kg is not None:
+            if peso_torrado_kg <= Decimal("0.00"):
+                raise ValueError("O peso pós-torra deve ser maior que zero.")
+            if peso_torrado_kg > existente.peso_kg_verde:
+                raise ValueError("O peso pós-torra não pode ser maior que o peso de café verde.")
+
+        atualizada = self.ordem_repo.atualizar_rendimento(ordem_id, peso_torrado_kg)
+        if not atualizada:
+            return None
+
+        cliente = self.cliente_repo.buscar_por_id(atualizada.cliente_id)
+        servico = self.servico_repo.buscar_por_id(atualizada.tipo_servico_id)
+        return self._formatar_output(
+            atualizada,
+            cliente_nome=cliente.nome if cliente else "",
+            cliente_tipo=cliente.tipo.value if cliente else "",
+            servico_nome=servico.nome if servico else "",
+        )
+
     @staticmethod
     def _formatar_output(
         ordem: OrdemServico, cliente_nome: str, cliente_tipo: str, servico_nome: str
     ) -> OrdemServicoOutputDTO:
+        quebra = ordem.quebra_percentual
         return OrdemServicoOutputDTO(
             id=ordem.id or 0,
             cliente_id=ordem.cliente_id,
@@ -143,4 +182,7 @@ class GerenciarOrdensServicoUseCase:
             status=ordem.status.value,
             status_label=ordem.status.label,
             observacoes=ordem.observacoes,
+            peso_torrado_kg=str(ordem.peso_torrado_kg) if ordem.peso_torrado_kg is not None else None,
+            peso_torrado_formatado=f"{ordem.peso_torrado_kg:.2f} kg".replace(".", ",") if ordem.peso_torrado_kg is not None else None,
+            quebra_percentual=f"{quebra:.2f}%".replace(".", ",") if quebra is not None else None,
         )

@@ -41,10 +41,6 @@
                 <span>📊</span>
                 <span>Relatórios</span>
             </li>
-            <li class="nav-item" data-tab="rendimento">
-                <span>🔥</span>
-                <span>Rendimento de Torra</span>
-            </li>
             <li class="nav-item" data-tab="backup">
                 <span>🛡️</span>
                 <span>Backup & Dados</span>
@@ -620,6 +616,17 @@
                     <div class="form-group">
                         <label class="form-label">Desconto (R$)</label>
                         <input type="text" id="ordem-desconto" class="form-input" placeholder="Ex.: 0.00" oninput="recalcularPreviaOS()">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Peso Pós-Torra (kg) — Opcional (Nota)</label>
+                        <input type="text" id="ordem-peso-torrado" class="form-input" placeholder="Ex.: 50,0 (opcional)" oninput="recalcularPreviaOS()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Rendimento / Quebra Calculada</label>
+                        <div id="ordem-quebra-preview" class="form-input" style="background: var(--bg-surface-alt); color: var(--text-secondary); font-weight: 700;">Não informado</div>
                     </div>
                 </div>
 

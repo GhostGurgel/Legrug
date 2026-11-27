@@ -43,12 +43,15 @@
         tbody.innerHTML = '';
         dados.itens.forEach((item) => {
             const tr = document.createElement('tr');
+            const rendHtml = item.rendimento_descricao
+                ? `<span class="item-obs">${escapeHtml(item.rendimento_descricao)}</span>`
+                : '';
             const obsHtml = item.observacoes
                 ? `<span class="item-obs">OBS: ${escapeHtml(item.observacoes)}</span>`
                 : '';
             tr.innerHTML = `
                 <td>${escapeHtml(item.data_entrada_formatada)}</td>
-                <td><strong>${escapeHtml(item.servico_nome)}</strong>${obsHtml}</td>
+                <td><strong>${escapeHtml(item.servico_nome)}</strong>${rendHtml}${obsHtml}</td>
                 <td class="num">${escapeHtml(item.peso_formatado)}</td>
                 <td class="num">${escapeHtml(item.preco_unitario_formatado)}</td>
                 <td class="num"><strong>${escapeHtml(item.valor_total_formatado)}</strong></td>

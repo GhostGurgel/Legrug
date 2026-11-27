@@ -174,6 +174,15 @@ class GerenciarFaturamentoUseCase:
             desc = Decimal(it["desconto"])
             total = max(Decimal("0.00"), (peso * preco) - desc)
             dt_it = date.fromisoformat(it["data_entrada"])
+            rendimento_desc = None
+            pt_raw = it.get("peso_torrado_kg")
+            if pt_raw is not None and peso > Decimal("0.00"):
+                pt_dec = Decimal(pt_raw)
+                quebra_dec = (((peso - pt_dec) / peso) * Decimal("100")).quantize(Decimal("0.01"))
+                rendimento_desc = (
+                    f"Rendimento: {_fmt_kg(pt_dec)} torrado "
+                    f"(quebra {f'{quebra_dec:.2f}%'.replace('.', ',')})"
+                )
             itens_fmt.append({
                 "id": it["id"],
                 "data_entrada_formatada": dt_it.strftime("%d/%m/%Y"),
@@ -182,6 +191,7 @@ class GerenciarFaturamentoUseCase:
                 "preco_unitario_formatado": _fmt_brl(preco),
                 "valor_total_formatado": _fmt_brl(total),
                 "observacoes": it["observacoes"],
+                "rendimento_descricao": rendimento_desc,
             })
 
         dt_em = date.fromisoformat(fat["data_emissao"])

@@ -120,10 +120,14 @@ function renderizarOrdens(lista) {
 
         const pillClass = `pill-${o.status}`;
         
+        const rendInfo = o.peso_torrado_formatado
+            ? `<div style="font-size: 11px; color: var(--accent-ochre-dark); margin-top: 2px;">🔥 ${o.peso_torrado_formatado} torrado (quebra ${o.quebra_percentual})</div>`
+            : '';
+
         tr.innerHTML = `
             <td><strong>${o.data_entrada_formatada}</strong></td>
             <td><strong>${escapeHtml(o.cliente_nome)}</strong></td>
-            <td>${escapeHtml(o.servico_nome)}</td>
+            <td>${escapeHtml(o.servico_nome)}${rendInfo}</td>
             <td><strong style="color: var(--accent-coffee); font-size: 14px;">${o.peso_formatado}</strong></td>
             <td><strong>${o.valor_total_formatado}</strong></td>
             <td>
@@ -269,6 +273,24 @@ function recalcularPreviaOS() {
         document.getElementById('calc-preview-detalhe').innerText = 'Selecione o serviço e informe os kg';
         document.getElementById('calc-preview-total').innerText = 'R$ 0,00';
     }
+
+    // Cálculo opcional de quebra / rendimento pós-torra (informativo na nota)
+    const ptEl = document.getElementById('ordem-peso-torrado');
+    const qPreview = document.getElementById('ordem-quebra-preview');
+    if (ptEl && qPreview) {
+        const ptVal = parseFloat((ptEl.value || '').replace(',', '.'));
+        if (peso > 0 && ptVal > 0 && ptVal <= peso) {
+            const quebraPct = (((peso - ptVal) / peso) * 100).toFixed(2).replace('.', ',');
+            qPreview.innerText = `Quebra: ${quebraPct}% (${ptVal.toLocaleString('pt-BR', {minimumFractionDigits: 2})} kg)`;
+            qPreview.style.color = 'var(--accent-terracotta)';
+        } else if (ptEl.value && ptEl.value.trim() !== '') {
+            qPreview.innerText = 'Peso pós-torra deve ser ≤ verde';
+            qPreview.style.color = '#B71C1C';
+        } else {
+            qPreview.innerText = 'Não informado';
+            qPreview.style.color = 'var(--text-secondary)';
+        }
+    }
 }
 
 // ==================== CLIENTES E SERVIÇOS ====================
@@ -377,13 +399,15 @@ function initForms() {
                 return;
             }
         }
+        const ptInput = (document.getElementById('ordem-peso-torrado')?.value || '').trim().replace(',', '.');
         const payload = {
             data_entrada: document.getElementById('ordem-data').value,
             cliente_id: clienteIdVal,
             tipo_servico_id: parseInt(document.getElementById('ordem-servico').value),
             peso_kg_verde: document.getElementById('ordem-peso').value.replace(',', '.'),
             desconto: document.getElementById('ordem-desconto').value.replace(',', '.') || '0.00',
-            observacoes: document.getElementById('ordem-obs').value
+            observacoes: document.getElementById('ordem-obs').value,
+            peso_torrado_kg: ptInput !== '' ? ptInput : null
         };
 
         try {
@@ -1290,10 +1314,40 @@ function abrirMenuAcoes(event, itens) {
 function abrirMenuOrdem(event, ordemId, clienteId, statusAtual) {
     abrirMenuAcoes(event, [
         { icon: '📄', label: 'Emitir Nota Avulsa (PDF)', onClick: () => emitirNotaAvulsa(ordemId, clienteId) },
+        { icon: '🔥', label: 'Informar Rendimento (Pós-Torra)', onClick: () => informarRendimentoOrdem(ordemId) },
         { icon: '🔄', label: 'Avançar Status', onClick: () => ciclarStatus(ordemId, statusAtual) },
         { divider: true },
         { icon: '🗑️', label: 'Excluir Serviço', danger: true, onClick: () => excluirOrdem(ordemId) }
     ]);
+}
+
+async function informarRendimentoOrdem(ordemId) {
+    const ordem = state.ordens.find(o => o.id === ordemId);
+    const atual = ordem?.peso_torrado_kg ? String(ordem.peso_torrado_kg).replace('.', ',') : '';
+    const entrada = prompt(
+        `Informe o peso PÓS-TORRA em kg para exibir o rendimento na nota (café verde: ${ordem?.peso_formatado || ''}).\nDeixe em branco para limpar:`,
+        atual
+    );
+    if (entrada === null) return;
+    const limpo = entrada.trim().replace(',', '.');
+    try {
+        const res = await fetch(`/api/ordens/${ordemId}/rendimento`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ peso_torrado_kg: limpo !== '' ? limpo : null })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(data.dados.quebra_percentual
+                ? `Rendimento salvo! Quebra: ${data.dados.quebra_percentual}`
+                : 'Rendimento removido da ordem.');
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao atualizar rendimento.');
+        }
+    } catch (e) {
+        alert('Falha na comunicação com o servidor local.');
+    }
 }
 
 function abrirMenuFatura(event, faturaId, numeroNota, isPaga) {

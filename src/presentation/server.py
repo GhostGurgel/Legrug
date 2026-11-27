@@ -263,6 +263,12 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             elif path == "/api/ordens":
                 peso_str = str(body.get("peso_kg_verde", "0")).replace(",", ".")
                 desc_str = str(body.get("desconto", "0")).replace(",", ".")
+                pt_raw = body.get("peso_torrado_kg")
+                pt_val = (
+                    Decimal(str(pt_raw).strip().replace(",", "."))
+                    if pt_raw is not None and str(pt_raw).strip() != ""
+                    else None
+                )
                 dto_o = CriarOrdemServicoDTO(
                     cliente_id=int(body["cliente_id"]),
                     tipo_servico_id=int(body["tipo_servico_id"]),
@@ -270,6 +276,7 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                     data_entrada=body.get("data_entrada", ""),
                     desconto=Decimal(desc_str),
                     observacoes=body.get("observacoes"),
+                    peso_torrado_kg=pt_val,
                 )
                 criado_o = ordem_use_case.criar(dto_o)
                 self._responder_json({"sucesso": True, "dados": criado_o.__dict__}, status=201)
@@ -360,6 +367,22 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 atualizada_o = ordem_use_case.alternar_status(ordem_id, novo_status)
                 if atualizada_o:
                     self._responder_json({"sucesso": True, "dados": atualizada_o.__dict__})
+                else:
+                    self._responder_json({"sucesso": False, "erro": "Ordem não encontrada"}, status=404)
+                return
+
+            elif path.startswith("/api/ordens/") and path.endswith("/rendimento"):
+                partes = path.strip("/").split("/")
+                ordem_id = int(partes[2])
+                pt_raw = body.get("peso_torrado_kg")
+                pt_val = (
+                    Decimal(str(pt_raw).strip().replace(",", "."))
+                    if pt_raw is not None and str(pt_raw).strip() != ""
+                    else None
+                )
+                atualizada_r = ordem_use_case.atualizar_rendimento(ordem_id, pt_val)
+                if atualizada_r:
+                    self._responder_json({"sucesso": True, "dados": atualizada_r.__dict__})
                 else:
                     self._responder_json({"sucesso": False, "erro": "Ordem não encontrada"}, status=404)
                 return

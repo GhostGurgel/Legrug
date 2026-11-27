@@ -19,6 +19,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
         preco_str = str(ordem.preco_unitario_congelado)
         desc_str = str(ordem.desconto)
         data_str = ordem.data_entrada.isoformat()
+        torrado_str = str(ordem.peso_torrado_kg) if ordem.peso_torrado_kg is not None else None
 
         with self.db_manager.session() as conn:
             cursor = conn.cursor()
@@ -27,9 +28,9 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                     """
                     INSERT INTO ordens_servico (
                         cliente_id, tipo_servico_id, peso_kg_verde, preco_unitario_congelado,
-                        data_entrada, desconto, status, observacoes, fatura_id, criado_em, atualizado_em
+                        data_entrada, desconto, status, observacoes, peso_torrado_kg, fatura_id, criado_em, atualizado_em
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         ordem.cliente_id,
@@ -40,6 +41,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                         desc_str,
                         ordem.status.value,
                         ordem.observacoes,
+                        torrado_str,
                         ordem.fatura_id,
                         agora,
                         agora,
@@ -54,7 +56,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                     UPDATE ordens_servico
                     SET cliente_id = ?, tipo_servico_id = ?, peso_kg_verde = ?,
                         preco_unitario_congelado = ?, data_entrada = ?, desconto = ?,
-                        status = ?, observacoes = ?, fatura_id = ?, atualizado_em = ?
+                        status = ?, observacoes = ?, peso_torrado_kg = ?, fatura_id = ?, atualizado_em = ?
                     WHERE id = ?
                     """,
                     (
@@ -66,6 +68,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                         desc_str,
                         ordem.status.value,
                         ordem.observacoes,
+                        torrado_str,
                         ordem.fatura_id,
                         agora,
                         ordem.id,
@@ -181,6 +184,19 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                 return None
         return self.buscar_por_id(ordem_id)
 
+    def atualizar_rendimento(self, ordem_id: int, peso_torrado_kg: Optional[Decimal]) -> Optional[OrdemServico]:
+        agora = datetime.now().isoformat()
+        torrado_str = str(peso_torrado_kg) if peso_torrado_kg is not None else None
+        with self.db_manager.session() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE ordens_servico SET peso_torrado_kg = ?, atualizado_em = ? WHERE id = ? AND estornado = 0",
+                (torrado_str, agora, ordem_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+        return self.buscar_por_id(ordem_id)
+
     def excluir(self, ordem_id: int, motivo: str = "Estorno operacional", empresa_id: int = 1) -> bool:
         """REGRA LEGRUG v2: Zero DELETE físico — realiza estorno imutável com auditoria."""
         agora = datetime.now().isoformat()
@@ -213,6 +229,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
             desconto=Decimal(row["desconto"]),
             status=StatusServico(row["status"]),
             observacoes=row["observacoes"],
+            peso_torrado_kg=Decimal(row["peso_torrado_kg"]) if "peso_torrado_kg" in row.keys() and row["peso_torrado_kg"] is not None else None,
             fatura_id=row["fatura_id"],
             criado_em=datetime.fromisoformat(row["criado_em"]) if row["criado_em"] else None,
             atualizado_em=datetime.fromisoformat(row["atualizado_em"]) if row["atualizado_em"] else None,

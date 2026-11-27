@@ -28,7 +28,8 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
 
 ## 2. Detalhamento das Sprints
 
-### 🟢 Sprint 1: Fundação do Sistema, Persistência Local e Cadastros Base
+### 🟢 Sprint 1: Fundação do Sistema, Persistência Local e Cadastros Base [CONCLUÍDA]
+* **Status:** Concluída com sucesso (Commit `6c5859e`).
 * **Meta da Sprint:** Estabelecer a arquitetura em camadas do projeto, banco SQLite embutido com migrations/criação automática de tabelas, e as telas de cadastro de Clientes e Tabela de Preços por kg verde.
 * **Escopo de Histórias:**
   * Configuração da estrutura de pastas (Clean Architecture: Domain, Application, Infrastructure, UI).
@@ -38,7 +39,7 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
 * **Entregáveis:**
   * Aplicação Windows executável com navegação básica.
   * CRUD completo de Clientes e Tabela de Preços funcionando no SQLite.
-* **Marcos de Conclusão (Milestone M1):** Operador consegue cadastrar todos os seus clientes e configurar todos os preços de serviços por kg.
+* **Marcos de Conclusão (Milestone M1 Alcançado):** Operador consegue cadastrar todos os seus clientes e configurar todos os preços de serviços por kg.
 * **Riscos e Mitigações:**
   * *Risco:* Inconsistência na digitação de valores monetários e decimais de kg (vírgula vs ponto).
   * *Mitigação:* Máscaras e validações rigorosas na camada de apresentação e domínio.

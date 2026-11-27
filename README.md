@@ -54,20 +54,28 @@ TorrefadorADM/
 
 ---
 
-## 🚀 Como Configurar o Ambiente
+## 🚀 Como Configurar e Executar
 
 ### 1. Pré-Requisitos
-* Python 3.10 ou superior instalado no Windows.
+* Python 3.10 ou superior instalado no Windows (validado em Python 3.12).
 
-### 2. Criando o Ambiente Virtual
-No terminal (PowerShell ou Prompt de Comando):
+### 2. Executar o Aplicativo Imediatamente (Zero Dependências Externas)
+A aplicação principal opera sobre a biblioteca padrão do Python (`http.server`, `sqlite3`, `decimal`):
+```powershell
+python -m src.presentation.app
+```
+O sistema iniciará o servidor local em `http://127.0.0.1:8080` e abrirá automaticamente a interface no navegador (ou em janela nativa caso `pywebview` esteja instalado).
+
+### 3. Importar Dados Históricos da Planilha (Opcional)
+Para consolidar clientes, tabela de preços e ordens históricas a partir de `Assets/Exemplo Planilha.xlsx`:
+```powershell
+python -m src.infrastructure.database.import_complete_from_excel
+```
+
+### 4. Ambiente Virtual e Dependências de Desenvolvimento (Testes / Qualidade)
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-```
-
-### 3. Instalando as Dependências
-```powershell
 pip install -r requirements-dev.txt
 ```
 

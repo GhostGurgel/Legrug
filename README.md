@@ -70,10 +70,10 @@ python -m src.presentation.app
 ```
 O sistema iniciará o servidor local em `http://127.0.0.1:8080` e abrirá automaticamente o **Legrug** no navegador (ou em janela nativa caso `pywebview` esteja instalado).
 
-### 2.1. Como Gerar/Recompilar o `legrug.exe`
+### 2.1. Como Gerar/Recompilar o `legrug.exe` (Janela Nativa Windows)
 ```powershell
-pip install pyinstaller
-python -m PyInstaller --noconfirm --onefile --name legrug --add-data "src/presentation/templates;src/presentation/templates" --add-data "src/presentation/static;src/presentation/static" --add-data "src/presentation/print_templates;src/presentation/print_templates" legrug_launcher.py
+pip install pywebview pyinstaller
+python -m PyInstaller --noconfirm --onefile --windowed --name legrug --add-data "src/presentation/templates;src/presentation/templates" --add-data "src/presentation/static;src/presentation/static" --add-data "src/presentation/print_templates;src/presentation/print_templates" legrug_launcher.py
 Copy-Item dist\legrug.exe .\legrug.exe -Force
 ```
 

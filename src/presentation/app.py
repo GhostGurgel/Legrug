@@ -1,41 +1,56 @@
-"""Ponto de entrada da aplicação desktop Legrug."""
-import sys
+"""Ponto de entrada da aplicação desktop nativa Legrug."""
 import threading
 import webbrowser
 from src.config import DATABASE_PATH
 from src.presentation.server import iniciar_servidor
 
-def main() -> None:
-    porta = 8080
-    print("=====================================================")
-    print("             Legrug — Gestão de Torrefação           ")
-    print("=====================================================")
-    print(f"Banco de dados SQLite: {DATABASE_PATH}")
-    print(f"Servidor operacional em: http://127.0.0.1:{porta}")
 
-    server = iniciar_servidor(porta)
+def _subir_servidor_disponivel(porta_padrao: int = 8080):
+    """Tenta subir na porta padrão; se ocupada, aloca porta livre automaticamente."""
+    try:
+        server = iniciar_servidor(porta_padrao)
+        return server, porta_padrao
+    except OSError:
+        server = iniciar_servidor(0)
+        return server, server.server_address[1]
+
+
+def main() -> None:
+    server, porta = _subir_servidor_disponivel(8080)
+    url = f"http://127.0.0.1:{porta}"
 
     try:
         import webview
-        # Se pywebview estiver disponível, abre como janela de aplicativo desktop nativa
-        def rodar_servidor():
-            server.serve_forever()
 
-        t = threading.Thread(target=rodar_servidor, daemon=True)
+        t = threading.Thread(target=server.serve_forever, daemon=True)
         t.start()
-        print("Iniciando janela Desktop...")
-        webview.create_window("Legrug — Gestão de Torrefação", f"http://127.0.0.1:{porta}", width=1160, height=740)
+
+        webview.create_window(
+            "Legrug — Gestão de Torrefação",
+            url,
+            width=1240,
+            height=780,
+            min_size=(960, 620),
+        )
         webview.start()
-    except (ImportError, Exception):
-        # Fallback elegante: abre o navegador padrão na porta local
-        print("Abrindo Legrug no navegador local padrão...")
-        webbrowser.open(f"http://127.0.0.1:{porta}")
+    except ImportError:
+        print("=====================================================")
+        print("             Legrug — Gestão de Torrefação           ")
+        print("=====================================================")
+        print(f"Banco de dados SQLite: {DATABASE_PATH}")
+        print(f"Servidor operacional em: {url}")
+        webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            print("\nEncerrando Legrug...")
-        finally:
+            pass
+    finally:
+        try:
+            server.shutdown()
             server.server_close()
+        except Exception:
+            pass
+
 
 if __name__ == "__main__":
     main()

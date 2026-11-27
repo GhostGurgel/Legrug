@@ -98,15 +98,15 @@ CREATE TABLE IF NOT EXISTS configuracoes_empresa (
     valor TEXT NOT NULL
 );
 
-INSERT OR IGNORE INTO configuracoes_empresa (chave, empresa_id, valor) VALUES
-    ('nome_empresa', 1, 'GRÃO A DOIS HUNTERS — TORREFAÇÃO'),
-    ('slogan', 1, 'PESSOAS • HISTÓRIA • TERRITÓRIO'),
-    ('endereco', 1, 'Rua João Lopes de Oliveira, Nº 442 — Ponte Alta de Minas, Carangola/MG'),
-    ('cnpj', 1, '45.343.292/0001'),
-    ('telefone', 1, '(32) 99924-1309'),
-    ('email', 1, 'graoadois@hotmail.com'),
-    ('chave_pix', 1, '45.343.292/0001 (CNPJ) — Grão a Dois'),
-    ('responsavel', 1, 'Grão a Dois Torrefação');
+INSERT OR IGNORE INTO configuracoes_empresa (chave, valor) VALUES
+    ('nome_empresa', 'GRÃO A DOIS HUNTERS — TORREFAÇÃO'),
+    ('slogan', 'PESSOAS • HISTÓRIA • TERRITÓRIO'),
+    ('endereco', 'Rua João Lopes de Oliveira, Nº 442 — Ponte Alta de Minas, Carangola/MG'),
+    ('cnpj', '45.343.292/0001'),
+    ('telefone', '(32) 99924-1309'),
+    ('email', 'graoadois@hotmail.com'),
+    ('chave_pix', '45.343.292/0001 (CNPJ) — Grão a Dois'),
+    ('responsavel', 'Grão a Dois Torrefação');
 
 CREATE TABLE IF NOT EXISTS registros_rendimento (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

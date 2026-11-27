@@ -75,6 +75,8 @@ class GerenciarFaturamentoUseCase:
                 "valor_total": str(total),
                 "valor_total_formatado": _fmt_brl(total),
                 "status": r["status"],
+                "fatura_id": r["fatura_id"],
+                "ja_faturada": r["fatura_id"] is not None,
                 "observacoes": r["observacoes"],
             })
         return pendentes

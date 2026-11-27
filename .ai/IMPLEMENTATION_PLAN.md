@@ -82,16 +82,17 @@ O projeto está dividido em **4 Sprints focadas**, estruturadas para transformar
 
 ---
 
-### 🟢 Sprint 4: Relatórios Gerenciais, Módulo de Rendimento e Backup Seguro
+### 🟢 Sprint 4: Relatórios Gerenciais, Módulo de Rendimento e Backup Seguro [CONCLUÍDA]
+* **Status:** Concluída com sucesso — **Versão 1.0.0 completa!**
 * **Meta da Sprint:** Fornecer visão executiva dos números do negócio, módulo opcional de quebra de torra e blindagem dos dados locais.
 * **Escopo de Histórias:**
   * `US-05.1`: Painel de Faturamento Bruto Mensal (Total faturado pago, total pendente, volume total de café torrado no mês).
-  * `US-05.2`: Relatório Analítico de Faturamento e Serviços por Cliente (histórico de volume e faturamento acumulado).
+  * `US-05.2`: Relatório Analítico de Faturamento e Serviços por Cliente (histórico de volume e faturamento acumulado + exportação CSV).
   * `US-06.1`: Módulo desacoplado de Rendimento de Torra (cálculo de quebra %: verde vs torrado).
-  * `US-07.1`: Rotina de Backup e Restauração local em 1 clique (geração de snapshot `.db`).
+  * `US-07.1`: Rotina de Backup e Restauração local em 1 clique (geração de snapshot `.db` via `VACUUM INTO`).
 * **Entregáveis:**
   * Dashboard de relatórios na tela e exportável, módulo de rendimento e sistema de backup funcional.
-* **Marcos de Conclusão (Milestone M4):** Versão 1.0.0 estável e completa pronta para uso contínuo em produção.
+* **Marcos de Conclusão (Milestone M4 Alcançado):** Versão 1.0.0 estável e completa pronta para uso contínuo em produção.
 * **Riscos e Mitigações:**
   * *Risco:* Corrupção de dados ao restaurar backup defeituoso.
   * *Mitigação:* Criação automática de cópia de segurança antes de aplicar qualquer restauração de arquivo.

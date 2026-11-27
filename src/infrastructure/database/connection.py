@@ -81,6 +81,21 @@ INSERT OR IGNORE INTO configuracoes_empresa (chave, valor) VALUES
     ('chave_pix', '45.343.292/0001 (CNPJ) — Grão a Dois'),
     ('responsavel', 'Grão a Dois Torrefação');
 
+CREATE TABLE IF NOT EXISTS registros_rendimento (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    data_torra TEXT NOT NULL,
+    cliente_id INTEGER,
+    ordem_servico_id INTEGER,
+    lote_descricao TEXT,
+    peso_verde_kg TEXT NOT NULL,
+    peso_torrado_kg TEXT NOT NULL,
+    quebra_percentual TEXT NOT NULL,
+    observacoes TEXT,
+    criado_em TEXT NOT NULL,
+    FOREIGN KEY (cliente_id) REFERENCES clientes(id),
+    FOREIGN KEY (ordem_servico_id) REFERENCES ordens_servico(id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_clientes_nome ON clientes(nome);
 CREATE INDEX IF NOT EXISTS idx_ordens_servico_cliente ON ordens_servico(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_ordens_servico_data ON ordens_servico(data_entrada);

@@ -19,8 +19,11 @@ from src.application.use_cases.fatura_use_cases import GerenciarFaturamentoUseCa
 from src.application.use_cases.ordem_servico_use_cases import (
     GerenciarOrdensServicoUseCase,
 )
+from src.application.use_cases.relatorio_use_cases import GerarRelatoriosUseCase
+from src.application.use_cases.rendimento_use_cases import GerenciarRendimentoUseCase
 from src.application.use_cases.tipo_servico_use_cases import GerenciarTabelaPrecosUseCase
 from src.config import PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
+from src.infrastructure.database.backup_service import BackupService
 from src.infrastructure.database.connection import DatabaseManager
 from src.infrastructure.pdf.nota_renderer import NotaCobrancaRenderer
 from src.infrastructure.repositories.sqlite_cliente_repository import (
@@ -32,6 +35,10 @@ from src.infrastructure.repositories.sqlite_fatura_repository import (
 from src.infrastructure.repositories.sqlite_ordem_servico_repository import (
     SqliteOrdemServicoRepository,
 )
+from src.infrastructure.repositories.sqlite_relatorio_repository import (
+    SqliteRelatorioRepository,
+    SqliteRendimentoRepository,
+)
 from src.infrastructure.repositories.sqlite_tipo_servico_repository import (
     SqliteTipoServicoRepository,
 )
@@ -42,11 +49,16 @@ cliente_repo = SqliteClienteRepository(db_manager)
 tipo_servico_repo = SqliteTipoServicoRepository(db_manager)
 ordem_repo = SqliteOrdemServicoRepository(db_manager)
 fatura_repo = SqliteFaturaRepository(db_manager)
+relatorio_repo = SqliteRelatorioRepository(db_manager)
+rendimento_repo = SqliteRendimentoRepository(db_manager)
 
 cliente_use_case = GerenciarClientesUseCase(cliente_repo)
 servico_use_case = GerenciarTabelaPrecosUseCase(tipo_servico_repo)
 ordem_use_case = GerenciarOrdensServicoUseCase(ordem_repo, cliente_repo, tipo_servico_repo)
 fatura_use_case = GerenciarFaturamentoUseCase(fatura_repo, ordem_repo, cliente_repo)
+relatorio_use_case = GerarRelatoriosUseCase(relatorio_repo)
+rendimento_use_case = GerenciarRendimentoUseCase(rendimento_repo)
+backup_service = BackupService()
 nota_renderer = NotaCobrancaRenderer(PRINT_TEMPLATES_DIR)
 
 
@@ -72,6 +84,14 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    def _responder_download(self, conteudo: bytes, nome_arquivo: str, content_type: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{nome_arquivo}"')
+        self.send_header("Content-Length", str(len(conteudo)))
+        self.end_headers()
+        self.wfile.write(conteudo)
 
     def _servir_arquivo(self, file_path: Path) -> None:
         if not file_path.exists() or not file_path.is_file():
@@ -169,6 +189,43 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             cfg = fatura_use_case.obter_config_empresa()
             self._responder_json({"sucesso": True, "dados": cfg})
             return
+        elif path == "/api/relatorios/mensal":
+            ano = int(query.get("ano", ["2026"])[0])
+            dados = relatorio_use_case.painel_faturamento_mensal(ano=ano)
+            self._responder_json({"sucesso": True, "dados": dados})
+            return
+        elif path == "/api/relatorios/clientes":
+            ano = int(query["ano"][0]) if "ano" in query and query["ano"][0] else None
+            mes = int(query["mes"][0]) if "mes" in query and query["mes"][0] else None
+            cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
+            dados = relatorio_use_case.relatorio_por_cliente(ano=ano, mes=mes, cliente_id=cliente_id)
+            self._responder_json({"sucesso": True, "dados": dados})
+            return
+        elif path == "/api/relatorios/clientes/csv":
+            ano = int(query["ano"][0]) if "ano" in query and query["ano"][0] else None
+            mes = int(query["mes"][0]) if "mes" in query and query["mes"][0] else None
+            cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
+            csv_str = relatorio_use_case.exportar_clientes_csv(ano=ano, mes=mes, cliente_id=cliente_id)
+            nome = f"relatorio_torrefacao_{ano or 'geral'}.csv"
+            self._responder_download(csv_str.encode("utf-8"), nome, "text/csv; charset=utf-8")
+            return
+        elif path == "/api/rendimentos":
+            cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
+            dados = rendimento_use_case.listar(cliente_id=cliente_id)
+            self._responder_json({"sucesso": True, "dados": dados})
+            return
+        elif path == "/api/backups":
+            backups = backup_service.listar_backups()
+            self._responder_json({"sucesso": True, "dados": backups})
+            return
+        elif path.startswith("/api/backups/download/"):
+            try:
+                arquivo = urllib.parse.unquote(path[len("/api/backups/download/"):])
+                caminho = backup_service.obter_caminho_backup(arquivo)
+                self._responder_download(caminho.read_bytes(), caminho.name, "application/octet-stream")
+            except Exception as e:
+                self.send_error(404, str(e))
+            return
 
         self.send_error(404, "Rota não encontrada")
 
@@ -227,6 +284,32 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 )
                 fatura = fatura_use_case.gerar_fatura(dto_f)
                 self._responder_json({"sucesso": True, "dados": fatura.__dict__}, status=201)
+                return
+
+            elif path == "/api/rendimentos":
+                pv = Decimal(str(body.get("peso_verde_kg", "0")).replace(",", "."))
+                pt = Decimal(str(body.get("peso_torrado_kg", "0")).replace(",", "."))
+                cid = int(body["cliente_id"]) if body.get("cliente_id") else None
+                criado_r = rendimento_use_case.registrar(
+                    data_torra=body.get("data_torra", ""),
+                    peso_verde_kg=pv,
+                    peso_torrado_kg=pt,
+                    cliente_id=cid,
+                    lote_descricao=body.get("lote_descricao"),
+                    observacoes=body.get("observacoes"),
+                )
+                self._responder_json({"sucesso": True, "dados": criado_r}, status=201)
+                return
+
+            elif path == "/api/backups":
+                criado_b = backup_service.criar_backup()
+                self._responder_json({"sucesso": True, "dados": criado_b}, status=201)
+                return
+
+            elif path == "/api/backups/restaurar":
+                arquivo = body.get("arquivo", "")
+                res = backup_service.restaurar_backup(arquivo)
+                self._responder_json({"sucesso": True, "dados": res})
                 return
 
             self.send_error(404, "Rota POST não encontrada")
@@ -302,6 +385,11 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/ordens/"):
                 ordem_id = int(path.split("/")[-1])
                 removido = ordem_use_case.excluir(ordem_id)
+                self._responder_json({"sucesso": removido})
+                return
+            elif path.startswith("/api/rendimentos/"):
+                reg_id = int(path.split("/")[-1])
+                removido = rendimento_use_case.excluir(reg_id)
                 self._responder_json({"sucesso": removido})
                 return
             self.send_error(404, "Rota DELETE não encontrada")

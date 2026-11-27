@@ -137,7 +137,7 @@
 
 ## EPIC-05: Relatórios e Indicadores Gerenciais
 
-### US-05.1: Painel de Faturamento Bruto Mensal
+### US-05.1: Painel de Faturamento Bruto Mensal [CONCLUÍDO - Sprint 4]
 * **Como** proprietário da torrefação,
 * **Quero** visualizar o faturamento total acumulado no mês corrente e nos meses anteriores,
 * **Para** acompanhar a saúde financeira do negócio.
@@ -145,10 +145,11 @@
   * Seletor de Mês e Ano.
   * Exibição de cards informativos: Total Faturado (Pago), Total a Receber (Para Fazer + Feito) e Total Geral.
   * Total de kg de café verde processados no período.
+* **Status:** Concluído (Aba Relatórios com cards anuais, tabela mês a mês e gráfico de barras proporcional)
 * **Prioridade:** Should Have (P2)
 * **Dependência:** US-02.2, US-03.2
 
-### US-05.2: Relatório Analítico de Faturamento e Serviços por Cliente
+### US-05.2: Relatório Analítico de Faturamento e Serviços por Cliente [CONCLUÍDO - Sprint 4]
 * **Como** proprietário da torrefação,
 * **Quero** consultar um relatório detalhado por cliente exibindo o volume de café torrado e valor faturado por tipo de serviço,
 * **Para** saber quais clientes mais torram café e quais serviços são mais requisitados.
@@ -157,6 +158,7 @@
   * Tabela discriminando: Data, Tipo de Serviço, Kg Verde, Valor Cobrado, Status.
   * Totalizadores consolidados no rodapé do relatório.
   * Exportação simples da visualização para CSV/Excel ou impressão.
+* **Status:** Concluído (Ranking de clientes, extrato individual, chips por tipo de serviço e download CSV UTF-8 BOM para Excel)
 * **Prioridade:** Should Have (P2)
 * **Dependência:** US-05.1
 
@@ -164,7 +166,7 @@
 
 ## EPIC-06: Módulo Opcional de Rendimento de Torra
 
-### US-06.1: Registro de Peso Pós-Torra e Cálculo de Quebra (%)
+### US-06.1: Registro de Peso Pós-Torra e Cálculo de Quebra (%) [CONCLUÍDO - Sprint 4]
 * **Como** mestre de torra / operador,
 * **Quero** registrar em aba separada o peso torrado final obtido a partir de um lote verde,
 * **Para** calcular a perda percentual de massa (quebra) sem complicar a tabela financeira de serviços.
@@ -172,6 +174,7 @@
   * O módulo é desacoplado do fluxo de cobrança (não bloqueia o faturamento).
   * Permite vincular a uma OS existente ou registrar lote isolado.
   * Cálculo automático: `Quebra (%) = ((PesoVerde - PesoTorrado) / PesoVerde) * 100`.
+* **Status:** Concluído (Aba Rendimento de Torra desacoplada com cálculo em tempo real e quebra média geral)
 * **Prioridade:** Could Have (P3)
 * **Dependência:** US-02.1
 
@@ -179,7 +182,7 @@
 
 ## EPIC-07: Segurança e Backup Local dos Dados
 
-### US-07.1: Backup e Restauração em 1 Clique
+### US-07.1: Backup e Restauração em 1 Clique [CONCLUÍDO - Sprint 4]
 * **Como** proprietário da torrefação,
 * **Quero** fazer o backup seguro de todos os dados do sistema em um único arquivo com 1 clique,
 * **Para** garantir que os dados não sejam perdidos caso o computador seja formatado.
@@ -187,5 +190,6 @@
   * Botão "Fazer Backup Agora" na tela de configurações.
   * Gera arquivo `.db` consistente no diretório escolhido pelo usuário com nome `backup_torrefador_DATA_HORA.db`.
   * Opção de "Restaurar Backup" a partir de um arquivo previamente gerado, com confirmação expressa de segurança.
+* **Status:** Concluído (Aba Backup & Dados com `VACUUM INTO`, download `.db` e restauração com cópia preventiva automática)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** EPIC-01, EPIC-02

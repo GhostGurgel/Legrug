@@ -38,6 +38,14 @@
                 <span>📊</span>
                 <span>Relatórios</span>
             </li>
+            <li class="nav-item" data-tab="rendimento">
+                <span>🔥</span>
+                <span>Rendimento de Torra</span>
+            </li>
+            <li class="nav-item" data-tab="backup">
+                <span>🛡️</span>
+                <span>Backup & Dados</span>
+            </li>
         </ul>
 
         <div class="sidebar-footer">
@@ -316,6 +324,230 @@
                                 </tr>
                             </thead>
                             <tbody id="servicos-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 4: Relatórios Gerenciais (US-05.1 & US-05.2) -->
+        <section id="tab-relatorios" class="tab-view" style="display: none;">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Relatórios Gerenciais da Torrefação</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Faturamento bruto mensal, volume torrado e análise completa por cliente e serviço.</p>
+                </div>
+                <div class="header-actions">
+                    <select id="rel-ano" class="form-select" style="width: 110px;" onchange="carregarTodosRelatorios()">
+                        <option value="2026" selected>2026</option>
+                        <option value="2025">2025</option>
+                        <option value="2027">2027</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="exportarRelatorioCSV()">📥 Exportar Excel (CSV)</button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <!-- Cards Anuais -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Faturamento Bruto Anual</div>
+                        <div class="metric-val" id="rel-tot-geral" style="color: var(--accent-coffee);">R$ 0,00</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Total Recebido (Pago)</div>
+                        <div class="metric-val" id="rel-tot-pago" style="color: #0288D1;">R$ 0,00</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Total Pendente</div>
+                        <div class="metric-val" id="rel-tot-pendente" style="color: #D32F2F;">R$ 0,00</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Volume Anual (Café Verde)</div>
+                        <div class="metric-val" id="rel-tot-kg">0,00 kg</div>
+                    </div>
+                </div>
+
+                <!-- Faturamento Bruto Mês a Mês -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Faturamento Bruto por Mês</div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 120px;">Mês</th>
+                                    <th style="width: 80px;">Lotes</th>
+                                    <th style="width: 130px;">Café Verde</th>
+                                    <th style="width: 130px;">Pago</th>
+                                    <th style="width: 130px;">Pendente</th>
+                                    <th style="width: 140px;">Total Bruto</th>
+                                    <th>Proporção</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rel-mensal-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Faturamento e Serviços por Cliente -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Faturamento e Serviços por Cliente</div>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <select id="rel-mes" class="form-select" style="width: 150px;" onchange="carregarRelatorioClientes()">
+                                <option value="">Ano Todo</option>
+                                <option value="1">Janeiro</option><option value="2">Fevereiro</option>
+                                <option value="3">Março</option><option value="4">Abril</option>
+                                <option value="5">Maio</option><option value="6">Junho</option>
+                                <option value="7">Julho</option><option value="8">Agosto</option>
+                                <option value="9">Setembro</option><option value="10">Outubro</option>
+                                <option value="11">Novembro</option><option value="12">Dezembro</option>
+                            </select>
+                            <select id="rel-cliente" class="form-select" style="width: 240px;" onchange="carregarRelatorioClientes()">
+                                <option value="">Todos os Clientes (Ranking)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Resumo por Tipo de Serviço -->
+                    <div id="rel-servicos-chips" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;"></div>
+
+                    <!-- Tabela Ranking de Clientes ou Extrato Individual -->
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead id="rel-clientes-head"></thead>
+                            <tbody id="rel-clientes-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 5: Módulo Desacoplado de Rendimento de Torra (US-06.1) -->
+        <section id="tab-rendimento" class="tab-view" style="display: none;">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Rendimento de Torra (Quebra de Peso)</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Módulo independente da cobrança para acompanhar perda percentual de massa pós-torra.</p>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <div class="metrics-grid" style="grid-template-columns: repeat(2, 1fr);">
+                    <div class="metric-card">
+                        <div class="metric-label">Quebra Média Geral</div>
+                        <div class="metric-val" id="rend-media-quebra" style="color: var(--accent-coffee);">0,00%</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Registros de Torra Analisados</div>
+                        <div class="metric-val" id="rend-total-reg">0</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Registrar Rendimento de Lote</div>
+                    </div>
+                    <form id="rendimento-form">
+                        <div class="form-row" style="grid-template-columns: 1fr 1.5fr 1.5fr;">
+                            <div class="form-group">
+                                <label class="form-label">Data da Torra *</label>
+                                <input type="date" id="rend-data" class="form-input" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Cliente (Opcional)</label>
+                                <select id="rend-cliente" class="form-select">
+                                    <option value="">Avulso / Controle Interno</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Descrição do Lote</label>
+                                <input type="text" id="rend-lote" class="form-input" placeholder="Ex.: Gourmet Lote 1626">
+                            </div>
+                        </div>
+                        <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
+                            <div class="form-group">
+                                <label class="form-label">Peso Café Verde (kg) *</label>
+                                <input type="text" id="rend-verde" class="form-input" required placeholder="Ex.: 60,00" oninput="recalcularPreviaQuebra()">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Peso Café Torrado (kg) *</label>
+                                <input type="text" id="rend-torrado" class="form-input" required placeholder="Ex.: 50,40" oninput="recalcularPreviaQuebra()">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Quebra Calculada</label>
+                                <div class="calc-preview-box" style="margin-top: 0; padding: 7px 12px;">
+                                    <span id="rend-preview-perda" style="font-size: 12px; color: var(--text-secondary);">0,00 kg</span>
+                                    <strong id="rend-preview-pct" style="font-size: 16px; color: var(--accent-coffee);">0,00%</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Observações da Torra</label>
+                            <input type="text" id="rend-obs" class="form-input" placeholder="Perfil de torra, umidade inicial, temperatura de descarga...">
+                        </div>
+                        <div class="form-actions" style="margin-top: 10px;">
+                            <button type="submit" class="btn btn-primary">+ Registrar Rendimento</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Histórico de Rendimento / Quebra</div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Cliente</th>
+                                    <th>Lote</th>
+                                    <th>Peso Verde</th>
+                                    <th>Peso Torrado</th>
+                                    <th>Perda (kg)</th>
+                                    <th>Quebra (%)</th>
+                                    <th>OBS</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rend-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 6: Backup e Restauração Local em 1 Clique (US-07.1) -->
+        <section id="tab-backup" class="tab-view" style="display: none;">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Segurança e Backup Local</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Gere cópias de segurança atômicas (VACUUM INTO) do banco torrefador.db para salvar no pendrive, OneDrive ou Google Drive.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="criarBackupAgora()">🛡️ Fazer Backup Agora</button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Backups Disponíveis na Pasta Local (backups/)</div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Arquivo de Backup</th>
+                                    <th>Data / Hora</th>
+                                    <th>Tamanho</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="backup-table-body"></tbody>
                         </table>
                     </div>
                 </div>

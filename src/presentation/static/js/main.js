@@ -41,10 +41,6 @@ function initNavigation() {
     navItems.forEach(item => {
         item.addEventListener('click', () => {
             const tab = item.getAttribute('data-tab');
-            if (tab === 'relatorios') {
-                mostrarToast('Módulo de Relatórios Gerenciais previsto para a Sprint 4.');
-                return;
-            }
             navItems.forEach(i => i.classList.remove('active'));
             item.classList.add('active');
             
@@ -56,6 +52,14 @@ function initNavigation() {
             if (tab === 'faturamento') {
                 preencherSelectClientesFaturamento();
                 carregarHistoricoFaturas();
+            } else if (tab === 'relatorios') {
+                preencherSelectClientesRelatorio();
+                carregarTodosRelatorios();
+            } else if (tab === 'rendimento') {
+                preencherSelectClientesRendimento();
+                carregarRendimentos();
+            } else if (tab === 'backup') {
+                carregarBackups();
             }
         });
     });
@@ -483,6 +487,325 @@ function initForms() {
             }
         });
     }
+
+    // Rendimento de Torra Form
+    const rendForm = document.getElementById('rendimento-form');
+    if (rendForm) {
+        const dtInput = document.getElementById('rend-data');
+        if (dtInput) dtInput.value = new Date().toISOString().split('T')[0];
+
+        rendForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                data_torra: document.getElementById('rend-data').value,
+                cliente_id: document.getElementById('rend-cliente').value || null,
+                lote_descricao: document.getElementById('rend-lote').value,
+                peso_verde_kg: document.getElementById('rend-verde').value.replace(',', '.'),
+                peso_torrado_kg: document.getElementById('rend-torrado').value.replace(',', '.'),
+                observacoes: document.getElementById('rend-obs').value
+            };
+            try {
+                const res = await fetch('/api/rendimentos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    rendForm.reset();
+                    document.getElementById('rend-data').value = new Date().toISOString().split('T')[0];
+                    recalcularPreviaQuebra();
+                    mostrarToast(`Rendimento registrado! Quebra: ${data.dados.quebra_percentual}%`);
+                    carregarRendimentos();
+                } else {
+                    alert(data.erro || 'Erro ao registrar rendimento.');
+                }
+            } catch (err) {
+                alert('Falha na comunicação com o servidor local.');
+            }
+        });
+    }
+}
+
+// ==================== RELATÓRIOS GERENCIAIS (SPRINT 4) ====================
+
+function preencherSelectClientesRelatorio() {
+    const sel = document.getElementById('rel-cliente');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">Todos os Clientes (Ranking)</option>';
+    state.clientes.forEach(c => {
+        sel.innerHTML += `<option value="${c.id}">${escapeHtml(c.nome)}</option>`;
+    });
+    if (prev) sel.value = prev;
+}
+
+async function carregarTodosRelatorios() {
+    await carregarRelatorioMensal();
+    await carregarRelatorioClientes();
+}
+
+async function carregarRelatorioMensal() {
+    const ano = document.getElementById('rel-ano')?.value || state.anoAtual;
+    try {
+        const res = await fetch(`/api/relatorios/mensal?ano=${ano}`);
+        const data = await res.json();
+        if (!data.sucesso) return;
+        const { resumo, meses } = data.dados;
+
+        document.getElementById('rel-tot-geral').innerText = resumo.total_geral_formatado;
+        document.getElementById('rel-tot-pago').innerText = resumo.total_pago_formatado;
+        document.getElementById('rel-tot-pendente').innerText = resumo.total_pendente_formatado;
+        document.getElementById('rel-tot-kg').innerText = resumo.total_kg_formatado;
+
+        const tbody = document.getElementById('rel-mensal-body');
+        tbody.innerHTML = '';
+        meses.forEach(m => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${m.mes_nome}</strong></td>
+                <td>${m.qtd_lotes}</td>
+                <td>${m.peso_formatado}</td>
+                <td style="color:#0288D1;"><strong>${m.valor_pago_formatado}</strong></td>
+                <td style="color:#D32F2F;">${m.valor_pendente_formatado}</td>
+                <td><strong>${m.valor_total_formatado}</strong></td>
+                <td>
+                    <div style="background:#EAECEF;border-radius:4px;height:12px;width:100%;overflow:hidden;">
+                        <div style="background:var(--accent-coffee);height:100%;width:${m.pct_barra}%;"></div>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error('Erro ao carregar relatório mensal:', e);
+    }
+}
+
+async function carregarRelatorioClientes() {
+    const ano = document.getElementById('rel-ano')?.value || '';
+    const mes = document.getElementById('rel-mes')?.value || '';
+    const clienteId = document.getElementById('rel-cliente')?.value || '';
+
+    let url = `/api/relatorios/clientes?ano=${ano}`;
+    if (mes) url += `&mes=${mes}`;
+    if (clienteId) url += `&cliente_id=${clienteId}`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.sucesso) return;
+        const { ranking_clientes, por_servico, detalhes_cliente } = data.dados;
+
+        // Chips de distribuição por tipo de serviço
+        const chipsDiv = document.getElementById('rel-servicos-chips');
+        chipsDiv.innerHTML = '';
+        por_servico.forEach(s => {
+            chipsDiv.innerHTML += `
+                <div style="background:#F7F3E9;border:1px solid #D7CCC8;border-radius:6px;padding:8px 12px;font-size:12px;">
+                    <strong>${escapeHtml(s.servico_nome)}</strong>: ${s.qtd_lotes} lotes • ${s.peso_formatado} • <strong style="color:var(--accent-coffee);">${s.valor_formatado}</strong>
+                </div>
+            `;
+        });
+
+        const thead = document.getElementById('rel-clientes-head');
+        const tbody = document.getElementById('rel-clientes-body');
+        tbody.innerHTML = '';
+
+        if (clienteId) {
+            thead.innerHTML = `<tr><th>Data</th><th>Serviço</th><th>Café Verde</th><th>Valor</th><th>Status</th><th>OBS</th></tr>`;
+            if (detalhes_cliente.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-secondary);">Nenhum serviço no período selecionado.</td></tr>';
+                return;
+            }
+            detalhes_cliente.forEach(d => {
+                const tr = document.createElement('tr');
+                tr.className = `row-status-${d.status}`;
+                tr.innerHTML = `
+                    <td><strong>${d.data_formatada}</strong></td>
+                    <td>${escapeHtml(d.servico_nome)}</td>
+                    <td>${d.peso_formatado}</td>
+                    <td><strong>${d.valor_formatado}</strong></td>
+                    <td><span class="status-pill pill-${d.status}">${d.status}</span></td>
+                    <td>${escapeHtml(d.observacoes)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            thead.innerHTML = `<tr><th>Cliente</th><th>Modalidade</th><th>Lotes</th><th>Café Verde</th><th>Pago</th><th>Pendente</th><th>Total Faturado</th></tr>`;
+            if (ranking_clientes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-secondary);">Nenhum movimento encontrado.</td></tr>';
+                return;
+            }
+            ranking_clientes.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${escapeHtml(c.cliente_nome)}</strong></td>
+                    <td><span class="badge ${c.cliente_tipo === 'MENSALISTA' ? 'badge-mensalista' : 'badge-avulso'}">${c.cliente_tipo}</span></td>
+                    <td>${c.qtd_lotes}</td>
+                    <td><strong>${c.peso_formatado}</strong></td>
+                    <td style="color:#0288D1;">${c.valor_pago_formatado}</td>
+                    <td style="color:#D32F2F;">${c.valor_pendente_formatado}</td>
+                    <td><strong style="color:var(--accent-coffee);">${c.valor_total_formatado}</strong></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    } catch (e) {
+        console.error('Erro ao carregar relatório por cliente:', e);
+    }
+}
+
+function exportarRelatorioCSV() {
+    const ano = document.getElementById('rel-ano')?.value || '';
+    const mes = document.getElementById('rel-mes')?.value || '';
+    const clienteId = document.getElementById('rel-cliente')?.value || '';
+    let url = `/api/relatorios/clientes/csv?ano=${ano}`;
+    if (mes) url += `&mes=${mes}`;
+    if (clienteId) url += `&cliente_id=${clienteId}`;
+    window.location.href = url;
+}
+
+// ==================== RENDIMENTO DE TORRA (SPRINT 4) ====================
+
+function preencherSelectClientesRendimento() {
+    const sel = document.getElementById('rend-cliente');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">Avulso / Controle Interno</option>';
+    state.clientes.forEach(c => {
+        sel.innerHTML += `<option value="${c.id}">${escapeHtml(c.nome)}</option>`;
+    });
+    if (prev) sel.value = prev;
+}
+
+function recalcularPreviaQuebra() {
+    const pv = parseFloat((document.getElementById('rend-verde')?.value || '0').replace(',', '.')) || 0;
+    const pt = parseFloat((document.getElementById('rend-torrado')?.value || '0').replace(',', '.')) || 0;
+    if (pv > 0 && pt > 0 && pt <= pv) {
+        const perda = pv - pt;
+        const pct = (perda / pv) * 100;
+        document.getElementById('rend-preview-perda').innerText = `-${perda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+        document.getElementById('rend-preview-pct').innerText = `${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    } else {
+        document.getElementById('rend-preview-perda').innerText = '0,00 kg';
+        document.getElementById('rend-preview-pct').innerText = '0,00%';
+    }
+}
+
+async function carregarRendimentos() {
+    try {
+        const res = await fetch('/api/rendimentos');
+        const data = await res.json();
+        if (!data.sucesso) return;
+        document.getElementById('rend-media-quebra').innerText = data.dados.media_quebra_formatada;
+        document.getElementById('rend-total-reg').innerText = data.dados.total_registros;
+
+        const tbody = document.getElementById('rend-table-body');
+        tbody.innerHTML = '';
+        if (data.dados.itens.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-secondary);">Nenhum registro de quebra cadastrado ainda.</td></tr>';
+            return;
+        }
+        data.dados.itens.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${r.data_formatada}</strong></td>
+                <td>${escapeHtml(r.cliente_nome)}</td>
+                <td>${escapeHtml(r.lote_descricao)}</td>
+                <td>${r.peso_verde_formatado}</td>
+                <td>${r.peso_torrado_formatado}</td>
+                <td>-${r.perda_formatada}</td>
+                <td><strong style="color:var(--accent-coffee);">${r.quebra_formatada}</strong></td>
+                <td>${escapeHtml(r.observacoes)}</td>
+                <td style="text-align:right;"><button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="excluirRendimento(${r.id})">Excluir</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error('Erro ao carregar rendimentos:', e);
+    }
+}
+
+async function excluirRendimento(id) {
+    if (!confirm('Remover este registro de rendimento?')) return;
+    const res = await fetch(`/api/rendimentos/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.sucesso) {
+        mostrarToast('Registro de rendimento removido.');
+        carregarRendimentos();
+    }
+}
+
+// ==================== BACKUP E RESTAURAÇÃO (SPRINT 4) ====================
+
+async function carregarBackups() {
+    try {
+        const res = await fetch('/api/backups');
+        const data = await res.json();
+        if (!data.sucesso) return;
+        const tbody = document.getElementById('backup-table-body');
+        tbody.innerHTML = '';
+        if (data.dados.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text-secondary);">Nenhum backup gerado ainda. Clique em "Fazer Backup Agora".</td></tr>';
+            return;
+        }
+        data.dados.forEach(b => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${escapeHtml(b.arquivo)}</strong></td>
+                <td>${b.criado_em}</td>
+                <td>${b.tamanho_kb} KB</td>
+                <td style="text-align:right;white-space:nowrap;">
+                    <a class="btn btn-secondary" style="padding:4px 10px;font-size:11px;text-decoration:none;margin-right:6px;" href="/api/backups/download/${encodeURIComponent(b.arquivo)}">⬇️ Baixar .db</a>
+                    <button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="restaurarBackup('${escapeHtml(b.arquivo)}')">♻️ Restaurar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error('Erro ao listar backups:', e);
+    }
+}
+
+async function criarBackupAgora() {
+    try {
+        const res = await fetch('/api/backups', { method: 'POST' });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Backup salvo: ${data.dados.arquivo} (${data.dados.tamanho_kb} KB)`);
+            carregarBackups();
+        } else {
+            alert(data.erro || 'Erro ao gerar backup.');
+        }
+    } catch (e) {
+        alert('Falha ao criar backup.');
+    }
+}
+
+async function restaurarBackup(arquivo) {
+    if (!confirm(`ATENÇÃO: Restaurar o banco para "${arquivo}"?\n\nUma cópia preventiva automática do estado atual será criada antes da restauração.`)) {
+        return;
+    }
+    try {
+        const res = await fetch('/api/backups/restaurar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ arquivo })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            alert(data.dados.mensagem);
+            carregarClientes();
+            carregarServicos();
+            carregarOrdensDoMes();
+            carregarBackups();
+        } else {
+            alert(data.erro || 'Erro ao restaurar backup.');
+        }
+    } catch (e) {
+        alert('Falha ao restaurar backup.');
+    }
 }
 
 // ==================== FATURAMENTO & EMISSÃO DE NOTAS ====================
@@ -539,13 +862,17 @@ function renderizarPendentesFaturamento() {
     state.pendentesFaturamento.forEach(item => {
         const tr = document.createElement('tr');
         tr.className = `row-status-${item.status}`;
-        const checked = item.status === 'FEITO' ? 'checked' : '';
+        // DT-06: Não pré-marcar ordens já vinculadas a uma fatura em aberto
+        const checked = (item.status === 'FEITO' && !item.ja_faturada) ? 'checked' : '';
+        const badgeFat = item.ja_faturada
+            ? ` <span class="badge" style="background:#FFF3E0;color:#E65100;margin-left:4px;">Já em Nota</span>`
+            : '';
         tr.innerHTML = `
             <td style="text-align: center;">
                 <input type="checkbox" class="fat-check-item" data-id="${item.id}" data-kg="${item.peso_kg_verde}" data-total="${item.valor_total}" ${checked} onchange="recalcularResumoFatura()">
             </td>
             <td><strong>${item.data_entrada_formatada}</strong></td>
-            <td>${escapeHtml(item.servico_nome)}</td>
+            <td>${escapeHtml(item.servico_nome)}${badgeFat}</td>
             <td><strong>${item.peso_formatado}</strong></td>
             <td>${item.preco_unitario_formatado}</td>
             <td><strong>${item.valor_total_formatado}</strong></td>

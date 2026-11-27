@@ -22,7 +22,9 @@ const state = {
     clientes: [],
     servicos: [],
     pendentesFaturamento: [],
-    faturas: []
+    faturas: [],
+    sortOrdensCampo: 'data',
+    sortOrdensDir: 'desc'
 };
 
 // Inicialização
@@ -31,10 +33,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initMonthBar();
     initKebabMenuGlobal();
     initClienteAutocomplete();
+    initFatClienteAutocomplete();
     carregarClientes();
     carregarServicos();
     carregarOrdensDoMes();
+    carregarPerfilEmpresa();
     initForms();
+    setTimeout(verificarAtualizacaoSilenciosa, 2000);
 });
 
 // Navegação entre Abas Laterais
@@ -148,7 +153,7 @@ function filtrarOrdens() {
     const statusFiltro = document.getElementById('filtro-status').value;
     const busca = document.getElementById('filtro-busca').value.toLowerCase().trim();
 
-    let filtradas = state.ordens;
+    let filtradas = [...state.ordens];
 
     if (statusFiltro) {
         filtradas = filtradas.filter(o => o.status === statusFiltro);
@@ -162,7 +167,62 @@ function filtrarOrdens() {
         );
     }
 
+    const dir = state.sortOrdensDir === 'asc' ? 1 : -1;
+    const statusOrdem = { PARA_FAZER: 1, FEITO: 2, PAGO: 3 };
+    filtradas.sort((a, b) => {
+        let cmp = 0;
+        if (state.sortOrdensCampo === 'cliente') {
+            cmp = (a.cliente_nome || '').localeCompare(b.cliente_nome || '', 'pt-BR', { sensitivity: 'base' });
+        } else if (state.sortOrdensCampo === 'servico') {
+            cmp = (a.servico_nome || '').localeCompare(b.servico_nome || '', 'pt-BR', { sensitivity: 'base' });
+        } else if (state.sortOrdensCampo === 'status') {
+            cmp = (statusOrdem[a.status] || 99) - (statusOrdem[b.status] || 99);
+        } else {
+            cmp = (a.data_entrada || '').localeCompare(b.data_entrada || '');
+        }
+        if (cmp === 0) {
+            cmp = (a.id || 0) - (b.id || 0);
+        }
+        return cmp * dir;
+    });
+
+    atualizarIndicadoresOrdenacao();
     renderizarOrdens(filtradas);
+}
+
+function ordenarOrdensPor(campo) {
+    if (state.sortOrdensCampo === campo) {
+        state.sortOrdensDir = state.sortOrdensDir === 'asc' ? 'desc' : 'asc';
+    } else {
+        state.sortOrdensCampo = campo;
+        state.sortOrdensDir = campo === 'data' ? 'desc' : 'asc';
+    }
+    const sel = document.getElementById('filtro-ordem');
+    if (sel) sel.value = `${state.sortOrdensCampo}_${state.sortOrdensDir}`;
+    filtrarOrdens();
+}
+
+function alterarOrdenacaoSelect() {
+    const sel = document.getElementById('filtro-ordem');
+    if (!sel) return;
+    const [campo, dir] = sel.value.split('_');
+    state.sortOrdensCampo = campo || 'data';
+    state.sortOrdensDir = dir || 'desc';
+    filtrarOrdens();
+}
+
+function atualizarIndicadoresOrdenacao() {
+    ['data', 'cliente', 'servico', 'status'].forEach(campo => {
+        const el = document.getElementById(`sort-ind-${campo}`);
+        if (!el) return;
+        if (state.sortOrdensCampo === campo) {
+            el.textContent = state.sortOrdensDir === 'asc' ? '▲' : '▼';
+            el.classList.add('active');
+        } else {
+            el.textContent = '⇅';
+            el.classList.remove('active');
+        }
+    });
 }
 
 function atualizarMetricasDoMes() {
@@ -273,24 +333,6 @@ function recalcularPreviaOS() {
         document.getElementById('calc-preview-detalhe').innerText = 'Selecione o serviço e informe os kg';
         document.getElementById('calc-preview-total').innerText = 'R$ 0,00';
     }
-
-    // Cálculo opcional de quebra / rendimento pós-torra (informativo na nota)
-    const ptEl = document.getElementById('ordem-peso-torrado');
-    const qPreview = document.getElementById('ordem-quebra-preview');
-    if (ptEl && qPreview) {
-        const ptVal = parseFloat((ptEl.value || '').replace(',', '.'));
-        if (peso > 0 && ptVal > 0 && ptVal <= peso) {
-            const quebraPct = (((peso - ptVal) / peso) * 100).toFixed(2).replace('.', ',');
-            qPreview.innerText = `Quebra: ${quebraPct}% (${ptVal.toLocaleString('pt-BR', {minimumFractionDigits: 2})} kg)`;
-            qPreview.style.color = 'var(--accent-terracotta)';
-        } else if (ptEl.value && ptEl.value.trim() !== '') {
-            qPreview.innerText = 'Peso pós-torra deve ser ≤ verde';
-            qPreview.style.color = '#B71C1C';
-        } else {
-            qPreview.innerText = 'Não informado';
-            qPreview.style.color = 'var(--text-secondary)';
-        }
-    }
 }
 
 // ==================== CLIENTES E SERVIÇOS ====================
@@ -389,25 +431,32 @@ function initForms() {
         e.preventDefault();
         let clienteIdVal = parseInt(document.getElementById('ordem-cliente').value || '0');
         if (!clienteIdVal) {
-            const textoBusca = normalizarTexto(document.getElementById('ordem-cliente-busca').value);
+            const nomeDigitado = document.getElementById('ordem-cliente-busca').value.trim();
+            const textoBusca = normalizarTexto(nomeDigitado);
             const matchExato = state.clientes.find(c => normalizarTexto(c.nome) === textoBusca);
             if (matchExato) {
                 clienteIdVal = matchExato.id;
+            } else if (nomeDigitado.length >= 2) {
+                if (!confirm(`O cliente "${nomeDigitado}" ainda não está cadastrado.\nDeseja cadastrá-lo agora (apenas o nome) e registrar o serviço?`)) {
+                    document.getElementById('ordem-cliente-busca').focus();
+                    return;
+                }
+                const novoCli = await criarClienteRapidoNaOS(nomeDigitado, true);
+                if (!novoCli) return;
+                clienteIdVal = novoCli.id;
             } else {
-                alert('Selecione um cliente válido na lista de sugestões.');
+                alert('Informe ou selecione um cliente válido.');
                 document.getElementById('ordem-cliente-busca').focus();
                 return;
             }
         }
-        const ptInput = (document.getElementById('ordem-peso-torrado')?.value || '').trim().replace(',', '.');
         const payload = {
             data_entrada: document.getElementById('ordem-data').value,
             cliente_id: clienteIdVal,
             tipo_servico_id: parseInt(document.getElementById('ordem-servico').value),
             peso_kg_verde: document.getElementById('ordem-peso').value.replace(',', '.'),
             desconto: document.getElementById('ordem-desconto').value.replace(',', '.') || '0.00',
-            observacoes: document.getElementById('ordem-obs').value,
-            peso_torrado_kg: ptInput !== '' ? ptInput : null
+            observacoes: document.getElementById('ordem-obs').value
         };
 
         try {
@@ -496,20 +545,35 @@ function initForms() {
             alert('Falha na comunicação com o servidor local.');
         }
     });
-    // Config Empresa Form
+    // Config Empresa Form (Perfil da Torrefação + Logo + PIX)
     const configForm = document.getElementById('config-empresa-form');
     if (configForm) {
         configForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const payload = {
                 nome_empresa: document.getElementById('cfg-nome').value,
+                slogan: document.getElementById('cfg-slogan')?.value || '',
                 endereco: document.getElementById('cfg-endereco').value,
                 cnpj: document.getElementById('cfg-cnpj').value,
                 telefone: document.getElementById('cfg-telefone').value,
                 email: document.getElementById('cfg-email').value,
+                responsavel: document.getElementById('cfg-responsavel')?.value || '',
                 chave_pix: document.getElementById('cfg-pix').value
             };
             try {
+                if (state.logoPendenteBase64) {
+                    const resLogo = await fetch('/api/config/logo', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ imagem_base64: state.logoPendenteBase64 })
+                    });
+                    const dataLogo = await resLogo.json();
+                    if (!dataLogo.sucesso) {
+                        alert(dataLogo.erro || 'Erro ao salvar imagem da logo.');
+                        return;
+                    }
+                    state.logoPendenteBase64 = null;
+                }
                 const res = await fetch('/api/config/empresa', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
@@ -517,13 +581,14 @@ function initForms() {
                 });
                 const data = await res.json();
                 if (data.sucesso) {
+                    aplicarPerfilNaSidebar(data.dados, true);
                     fecharModal('modal-config-empresa');
-                    mostrarToast('Dados da nota e chave PIX atualizados!');
+                    mostrarToast('Perfil da torrefação atualizado! As próximas notas já usarão estes dados.');
                 } else {
                     alert(data.erro || 'Erro ao salvar configurações.');
                 }
             } catch (err) {
-                alert('Falha ao salvar configurações da empresa.');
+                alert('Falha ao salvar perfil da torrefação.');
             }
         });
     }
@@ -883,14 +948,18 @@ async function restaurarBackup(arquivo) {
 // ==================== FATURAMENTO & EMISSÃO DE NOTAS ====================
 
 function preencherSelectClientesFaturamento() {
-    const sel = document.getElementById('fat-cliente');
-    if (!sel) return;
-    const valorAnterior = sel.value;
-    sel.innerHTML = '<option value="">Selecione o Cliente...</option>';
-    state.clientes.forEach(c => {
-        sel.innerHTML += `<option value="${c.id}">${escapeHtml(c.nome)} (${c.tipo_label})</option>`;
-    });
-    if (valorAnterior) sel.value = valorAnterior;
+    const hidden = document.getElementById('fat-cliente');
+    const busca = document.getElementById('fat-cliente-busca');
+    if (!hidden || !busca) return;
+    if (hidden.value) {
+        const cli = state.clientes.find(c => String(c.id) === String(hidden.value));
+        if (cli) {
+            busca.value = cli.nome;
+        } else {
+            hidden.value = '';
+            busca.value = '';
+        }
+    }
 }
 
 async function carregarPendentesFaturamento() {
@@ -901,7 +970,7 @@ async function carregarPendentesFaturamento() {
 
     if (!clienteId) {
         state.pendentesFaturamento = [];
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 28px;">Selecione um cliente acima para listar os serviços em aberto para faturamento.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">Selecione um cliente acima para listar os serviços em aberto para faturamento.</td></tr>';
         recalcularResumoFatura();
         return;
     }
@@ -926,7 +995,7 @@ function renderizarPendentesFaturamento() {
     tbody.innerHTML = '';
 
     if (state.pendentesFaturamento.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 28px;">Nenhum serviço em aberto encontrado para este cliente/período.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 28px;">Nenhum serviço em aberto encontrado para este cliente/período.</td></tr>';
         recalcularResumoFatura();
         return;
     }
@@ -939,6 +1008,23 @@ function renderizarPendentesFaturamento() {
         const badgeFat = item.ja_faturada
             ? ` <span class="badge" style="background:#FFF3E0;color:#E65100;margin-left:4px;">Já em Nota</span>`
             : '';
+
+        let rendCell = '<span style="font-size:11px;color:var(--text-secondary);">Aguardando torra</span>';
+        if (item.status === 'FEITO') {
+            const valAtual = item.peso_torrado_kg ? String(item.peso_torrado_kg).replace('.', ',') : '';
+            const verdeNum = parseFloat(item.peso_kg_verde) || 0;
+            const torradoNum = parseFloat(item.peso_torrado_kg) || 0;
+            const quebraTxt = (verdeNum > 0 && torradoNum > 0 && torradoNum <= verdeNum)
+                ? `Quebra: ${(((verdeNum - torradoNum) / verdeNum) * 100).toFixed(2).replace('.', ',')}%`
+                : 'Opcional';
+            rendCell = `
+                <div style="display:flex;flex-direction:column;gap:3px;">
+                    <input type="text" class="form-input fat-peso-torrado" data-id="${item.id}" data-verde="${item.peso_kg_verde}" value="${valAtual}" placeholder="kg torrado" style="padding:4px 7px;font-size:12px;width:110px;" oninput="atualizarQuebraPendente(this)">
+                    <span class="fat-quebra-label" id="fat-quebra-${item.id}" style="font-size:11px;font-weight:700;color:var(--accent-terracotta);">${quebraTxt}</span>
+                </div>
+            `;
+        }
+
         tr.innerHTML = `
             <td style="text-align: center;">
                 <input type="checkbox" class="fat-check-item" data-id="${item.id}" data-kg="${item.peso_kg_verde}" data-total="${item.valor_total}" ${checked} onchange="recalcularResumoFatura()">
@@ -949,11 +1035,34 @@ function renderizarPendentesFaturamento() {
             <td>${item.preco_unitario_formatado}</td>
             <td><strong>${item.valor_total_formatado}</strong></td>
             <td><span class="status-pill pill-${item.status}">${item.status === 'FEITO' ? 'Feito' : 'Para Fazer'}</span></td>
+            <td>${rendCell}</td>
             <td><span style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(item.observacoes || '-')}</span></td>
         `;
         tbody.appendChild(tr);
     });
     recalcularResumoFatura();
+}
+
+function atualizarQuebraPendente(inputEl) {
+    const id = inputEl.getAttribute('data-id');
+    const verde = parseFloat(inputEl.getAttribute('data-verde')) || 0;
+    const raw = (inputEl.value || '').trim().replace(',', '.');
+    const lbl = document.getElementById(`fat-quebra-${id}`);
+    if (!lbl) return;
+    if (!raw) {
+        lbl.innerText = 'Opcional';
+        lbl.style.color = 'var(--text-secondary)';
+        return;
+    }
+    const torrado = parseFloat(raw);
+    if (verde > 0 && torrado > 0 && torrado <= verde) {
+        const pct = (((verde - torrado) / verde) * 100).toFixed(2).replace('.', ',');
+        lbl.innerText = `Quebra: ${pct}%`;
+        lbl.style.color = 'var(--accent-terracotta)';
+    } else {
+        lbl.innerText = 'Valor deve ser ≤ verde';
+        lbl.style.color = '#B71C1C';
+    }
 }
 
 function selecionarTodosPendentes(marcar) {
@@ -1003,6 +1112,24 @@ async function emitirFaturaSelecionada(marcarPago) {
 
     if (marcarPago && !confirm(`Confirmar emissão da nota e dar baixa em lote (${ordemIds.length} serviço(s)) como PAGO?`)) {
         return;
+    }
+
+    // Salvar rendimentos pós-torra opcionais preenchidos na montagem da nota
+    for (const oid of ordemIds) {
+        const inputPt = document.querySelector(`.fat-peso-torrado[data-id="${oid}"]`);
+        if (inputPt) {
+            const valLimpo = (inputPt.value || '').trim().replace(',', '.');
+            const resRend = await fetch(`/api/ordens/${oid}/rendimento`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ peso_torrado_kg: valLimpo !== '' ? valLimpo : null })
+            });
+            const dataRend = await resRend.json();
+            if (!dataRend.sucesso) {
+                alert(`Erro no peso pós-torra do serviço #${oid}: ${dataRend.erro}`);
+                return;
+            }
+        }
     }
 
     const mesVal = document.getElementById('fat-mes')?.value;
@@ -1130,22 +1257,98 @@ async function confirmarPagamentoFatura(faturaId) {
     }
 }
 
+async function carregarPerfilEmpresa() {
+    try {
+        const res = await fetch('/api/config/empresa');
+        const data = await res.json();
+        if (data.sucesso) {
+            aplicarPerfilNaSidebar(data.dados, false);
+        }
+    } catch (e) {
+        console.error('Erro ao carregar perfil da torrefação:', e);
+    }
+}
+
+function aplicarPerfilNaSidebar(cfg, atualizarLogoCache) {
+    if (!cfg) return;
+    const titleEl = document.getElementById('sidebar-brand-title');
+    const tagEl = document.getElementById('sidebar-brand-tagline');
+    if (titleEl && cfg.nome_empresa) {
+        titleEl.textContent = cfg.nome_empresa.split('—')[0].trim();
+    }
+    if (tagEl && cfg.slogan) {
+        tagEl.textContent = cfg.slogan;
+    }
+    if (atualizarLogoCache) {
+        const ts = Date.now();
+        const imgSidebar = document.getElementById('sidebar-logo-img');
+        const imgPreview = document.getElementById('cfg-logo-preview');
+        if (imgSidebar) imgSidebar.src = `/api/config/logo?v=${ts}`;
+        if (imgPreview) imgPreview.src = `/api/config/logo?v=${ts}`;
+    }
+}
+
+function previewLogoPerfil(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+        alert('A imagem deve ter no máximo 2 MB.');
+        event.target.value = '';
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        state.logoPendenteBase64 = reader.result;
+        const preview = document.getElementById('cfg-logo-preview');
+        if (preview) preview.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+async function restaurarLogoPadrao() {
+    try {
+        const res = await fetch('/api/config/logo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ restaurar_padrao: true })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            state.logoPendenteBase64 = null;
+            const input = document.getElementById('cfg-logo-input');
+            if (input) input.value = '';
+            aplicarPerfilNaSidebar({}, true);
+            mostrarToast('Logo restaurada para o padrão.');
+        }
+    } catch (e) {
+        alert('Erro ao restaurar logo padrão.');
+    }
+}
+
 async function abrirModalConfigEmpresa() {
     try {
         const res = await fetch('/api/config/empresa');
         const data = await res.json();
         if (data.sucesso) {
             const cfg = data.dados;
+            state.logoPendenteBase64 = null;
+            const inputLogo = document.getElementById('cfg-logo-input');
+            if (inputLogo) inputLogo.value = '';
+            const preview = document.getElementById('cfg-logo-preview');
+            if (preview) preview.src = `/api/config/logo?v=${Date.now()}`;
+
             document.getElementById('cfg-nome').value = cfg.nome_empresa || '';
+            if (document.getElementById('cfg-slogan')) document.getElementById('cfg-slogan').value = cfg.slogan || '';
             document.getElementById('cfg-endereco').value = cfg.endereco || '';
             document.getElementById('cfg-cnpj').value = cfg.cnpj || '';
             document.getElementById('cfg-telefone').value = cfg.telefone || '';
             document.getElementById('cfg-email').value = cfg.email || '';
+            if (document.getElementById('cfg-responsavel')) document.getElementById('cfg-responsavel').value = cfg.responsavel || '';
             document.getElementById('cfg-pix').value = cfg.chave_pix || '';
             document.getElementById('modal-config-empresa').style.display = 'flex';
         }
     } catch (e) {
-        alert('Erro ao carregar dados da empresa.');
+        alert('Erro ao carregar perfil da torrefação.');
     }
 }
 
@@ -1312,13 +1515,16 @@ function abrirMenuAcoes(event, itens) {
 }
 
 function abrirMenuOrdem(event, ordemId, clienteId, statusAtual) {
-    abrirMenuAcoes(event, [
+    const itens = [
         { icon: '📄', label: 'Emitir Nota Avulsa (PDF)', onClick: () => emitirNotaAvulsa(ordemId, clienteId) },
-        { icon: '🔥', label: 'Informar Rendimento (Pós-Torra)', onClick: () => informarRendimentoOrdem(ordemId) },
-        { icon: '🔄', label: 'Avançar Status', onClick: () => ciclarStatus(ordemId, statusAtual) },
-        { divider: true },
-        { icon: '🗑️', label: 'Excluir Serviço', danger: true, onClick: () => excluirOrdem(ordemId) }
-    ]);
+        { icon: '🔄', label: 'Avançar Status', onClick: () => ciclarStatus(ordemId, statusAtual) }
+    ];
+    if (statusAtual !== 'PARA_FAZER') {
+        itens.push({ icon: '🔥', label: 'Informar Rendimento (Pós-Torra)', onClick: () => informarRendimentoOrdem(ordemId) });
+    }
+    itens.push({ divider: true });
+    itens.push({ icon: '🗑️', label: 'Excluir Serviço', danger: true, onClick: () => excluirOrdem(ordemId) });
+    abrirMenuAcoes(event, itens);
 }
 
 async function informarRendimentoOrdem(ordemId) {
@@ -1370,8 +1576,28 @@ function abrirMenuCliente(event, clienteId) {
 
 function abrirMenuServico(event, servicoId) {
     abrirMenuAcoes(event, [
-        { icon: '💲', label: 'Alterar Preço / Editar', onClick: () => editarServico(servicoId) }
+        { icon: '💲', label: 'Alterar Preço / Editar', onClick: () => editarServico(servicoId) },
+        { divider: true },
+        { icon: '🗑️', label: 'Excluir Serviço', danger: true, onClick: () => excluirServico(servicoId) }
     ]);
+}
+
+async function excluirServico(servicoId) {
+    const srv = state.servicos.find(s => s.id === servicoId);
+    const nome = srv ? srv.nome : `#${servicoId}`;
+    if (!confirm(`Remover o serviço "${nome}" da tabela de preços?\n(Ordens históricas já lançadas serão preservadas.)`)) return;
+    try {
+        const res = await fetch(`/api/servicos/${servicoId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Serviço "${nome}" removido da tabela de preços.`);
+            carregarServicos();
+        } else {
+            alert(data.erro || 'Não foi possível remover o serviço.');
+        }
+    } catch (e) {
+        alert('Erro de comunicação ao remover serviço.');
+    }
 }
 
 function abrirMenuRendimento(event, regId) {
@@ -1454,12 +1680,17 @@ function renderizarSugestoesCliente(termoRaw) {
         filtrados = [...comeca, ...contem];
     }
 
+    const nomeLimpo = (termoRaw || '').trim();
+    const temMatchExato = Boolean(
+        termo && state.clientes.some(c => normalizarTexto(c.nome) === termo)
+    );
+
     _autoFiltrados = filtrados.slice(0, 12);
     _autoIndex = _autoFiltrados.length > 0 ? 0 : -1;
     lista.innerHTML = '';
 
-    if (_autoFiltrados.length === 0) {
-        lista.innerHTML = '<div class="autocomplete-empty">Nenhum cliente encontrado.</div>';
+    if (_autoFiltrados.length === 0 && !nomeLimpo) {
+        lista.innerHTML = '<div class="autocomplete-empty">Digite para buscar ou cadastrar um novo cliente.</div>';
     } else {
         _autoFiltrados.forEach((c, idx) => {
             const div = document.createElement('div');
@@ -1475,8 +1706,54 @@ function renderizarSugestoesCliente(termoRaw) {
             };
             lista.appendChild(div);
         });
+
+        if (nomeLimpo.length >= 2 && !temMatchExato) {
+            const criarDiv = document.createElement('div');
+            criarDiv.className = 'autocomplete-item';
+            criarDiv.style.background = 'var(--accent-ochre-soft)';
+            criarDiv.style.color = 'var(--accent-terracotta)';
+            criarDiv.innerHTML = `
+                <span><strong>➕ Registrar novo cliente "${escapeHtml(nomeLimpo)}"</strong></span>
+                <span class="badge badge-avulso">Cadastro Rápido</span>
+            `;
+            criarDiv.onmousedown = (e) => {
+                e.preventDefault();
+                criarClienteRapidoNaOS(nomeLimpo, false);
+            };
+            lista.appendChild(criarDiv);
+        }
     }
     lista.style.display = 'block';
+}
+
+async function criarClienteRapidoNaOS(nomeCliente, silencioso = false) {
+    const nome = (nomeCliente || '').trim();
+    if (nome.length < 2) {
+        alert('Informe pelo menos 2 caracteres para o nome do cliente.');
+        return null;
+    }
+    try {
+        const res = await fetch('/api/clientes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome, tipo: 'AVULSO' })
+        });
+        const data = await res.json();
+        if (!data.sucesso) {
+            alert(data.erro || 'Não foi possível cadastrar o cliente.');
+            return null;
+        }
+        const novoCliente = data.dados;
+        await carregarClientes();
+        selecionarClienteAutocomplete(novoCliente);
+        if (!silencioso) {
+            mostrarToast(`Cliente "${novoCliente.nome}" cadastrado! Demais dados podem ser completados depois na aba Clientes.`);
+        }
+        return novoCliente;
+    } catch (e) {
+        alert('Falha ao cadastrar cliente rápido.');
+        return null;
+    }
 }
 
 function destacarSugestaoAtiva() {
@@ -1497,4 +1774,226 @@ function fecharSugestoesCliente() {
     const lista = document.getElementById('ordem-cliente-sugestoes');
     if (lista) lista.style.display = 'none';
     _autoIndex = -1;
+}
+
+// ==================== AUTOCOMPLETE DE CLIENTE (FATURAMENTO & NOTAS) ====================
+
+let _fatAutoIndex = -1;
+let _fatAutoFiltrados = [];
+
+function initFatClienteAutocomplete() {
+    const input = document.getElementById('fat-cliente-busca');
+    const hidden = document.getElementById('fat-cliente');
+    const lista = document.getElementById('fat-cliente-sugestoes');
+    if (!input || !hidden || !lista) return;
+
+    input.addEventListener('input', () => {
+        const tinhaValor = hidden.value !== '';
+        hidden.value = '';
+        if (tinhaValor || input.value.trim() === '') {
+            carregarPendentesFaturamento();
+        }
+        renderizarSugestoesFatCliente(input.value);
+    });
+
+    input.addEventListener('focus', () => {
+        renderizarSugestoesFatCliente(input.value);
+    });
+
+    input.addEventListener('keydown', (e) => {
+        if (lista.style.display !== 'block') return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (_fatAutoFiltrados.length > 0) {
+                _fatAutoIndex = (_fatAutoIndex + 1) % _fatAutoFiltrados.length;
+                destacarSugestaoFatAtiva();
+            }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (_fatAutoFiltrados.length > 0) {
+                _fatAutoIndex = (_fatAutoIndex - 1 + _fatAutoFiltrados.length) % _fatAutoFiltrados.length;
+                destacarSugestaoFatAtiva();
+            }
+        } else if (e.key === 'Enter' && _fatAutoIndex >= 0 && _fatAutoFiltrados[_fatAutoIndex]) {
+            e.preventDefault();
+            selecionarFatClienteAutocomplete(_fatAutoFiltrados[_fatAutoIndex]);
+        } else if (e.key === 'Escape') {
+            fecharSugestoesFatCliente();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.autocomplete-wrapper')) {
+            fecharSugestoesFatCliente();
+        }
+    });
+}
+
+function renderizarSugestoesFatCliente(termoRaw) {
+    const lista = document.getElementById('fat-cliente-sugestoes');
+    if (!lista) return;
+    const termo = normalizarTexto(termoRaw);
+
+    let filtrados = state.clientes;
+    if (termo) {
+        const comeca = [];
+        const contem = [];
+        state.clientes.forEach(c => {
+            const norm = normalizarTexto(c.nome);
+            if (norm.startsWith(termo)) comeca.push(c);
+            else if (norm.includes(termo)) contem.push(c);
+        });
+        filtrados = [...comeca, ...contem];
+    }
+
+    _fatAutoFiltrados = filtrados.slice(0, 12);
+    _fatAutoIndex = _fatAutoFiltrados.length > 0 ? 0 : -1;
+    lista.innerHTML = '';
+
+    if (_fatAutoFiltrados.length === 0) {
+        lista.innerHTML = '<div class="autocomplete-empty">Nenhum cliente encontrado.</div>';
+    } else {
+        _fatAutoFiltrados.forEach((c, idx) => {
+            const div = document.createElement('div');
+            div.className = `autocomplete-item${idx === _fatAutoIndex ? ' active' : ''}`;
+            const badgeClass = c.tipo === 'MENSALISTA' ? 'badge-mensalista' : 'badge-avulso';
+            div.innerHTML = `
+                <span><strong>${escapeHtml(c.nome)}</strong></span>
+                <span class="badge ${badgeClass}">${c.tipo === 'MENSALISTA' ? 'Mensalista' : 'Avulso'}</span>
+            `;
+            div.onmousedown = (e) => {
+                e.preventDefault();
+                selecionarFatClienteAutocomplete(c);
+            };
+            lista.appendChild(div);
+        });
+    }
+    lista.style.display = 'block';
+}
+
+function destacarSugestaoFatAtiva() {
+    const itens = document.querySelectorAll('#fat-cliente-sugestoes .autocomplete-item');
+    itens.forEach((el, idx) => {
+        el.classList.toggle('active', idx === _fatAutoIndex);
+        if (idx === _fatAutoIndex) el.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+function selecionarFatClienteAutocomplete(cliente) {
+    document.getElementById('fat-cliente-busca').value = cliente.nome;
+    document.getElementById('fat-cliente').value = cliente.id;
+    fecharSugestoesFatCliente();
+    carregarPendentesFaturamento();
+}
+
+function fecharSugestoesFatCliente() {
+    const lista = document.getElementById('fat-cliente-sugestoes');
+    if (lista) lista.style.display = 'none';
+    _fatAutoIndex = -1;
+}
+
+// ==================== AUTO-UPDATER (GITHUB RELEASES) ====================
+
+let _ultimaInfoUpdate = null;
+
+async function verificarAtualizacaoSilenciosa() {
+    try {
+        const res = await fetch('/api/sistema/atualizacao');
+        const data = await res.json();
+        if (data.sucesso && data.dados) {
+            _ultimaInfoUpdate = data.dados;
+            if (data.dados.disponivel) {
+                const pill = document.getElementById('sidebar-update-pill');
+                if (pill) {
+                    pill.textContent = `⬆️ Atualizar para v${data.dados.versao_nova}`;
+                    pill.style.display = 'block';
+                }
+                renderizarCardUpdate(data.dados);
+            }
+        }
+    } catch (e) {
+        // Silencioso em modo offline
+    }
+}
+
+function irParaAtualizacao() {
+    const backupNav = document.querySelector('.nav-item[data-tab="backup"]');
+    if (backupNav) backupNav.click();
+    if (_ultimaInfoUpdate) renderizarCardUpdate(_ultimaInfoUpdate);
+}
+
+async function verificarAtualizacoesManual() {
+    const btn = document.getElementById('btn-check-update');
+    const txt = document.getElementById('update-status-texto');
+    if (btn) btn.disabled = true;
+    if (txt) txt.innerHTML = 'Consultando GitHub Releases...';
+    try {
+        const res = await fetch('/api/sistema/atualizacao');
+        const data = await res.json();
+        if (data.sucesso && data.dados) {
+            _ultimaInfoUpdate = data.dados;
+            renderizarCardUpdate(data.dados);
+        } else {
+            if (txt) txt.innerText = data.erro || 'Erro ao verificar atualizações.';
+        }
+    } catch (e) {
+        if (txt) txt.innerText = 'Sem conexão com a internet (modo offline).';
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function renderizarCardUpdate(info) {
+    const txt = document.getElementById('update-status-texto');
+    const btnApply = document.getElementById('btn-apply-update');
+    const notasBox = document.getElementById('update-notas-box');
+    if (!txt) return;
+
+    if (info.disponivel) {
+        const tam = info.tamanho_mb ? ` (${info.tamanho_mb} MB)` : '';
+        txt.innerHTML = `Nova versão <strong style="color: var(--accent-terracotta);">v${escapeHtml(info.versao_nova)}</strong> disponível${tam}! Versão atual: <strong>v${escapeHtml(info.versao_atual)}</strong>.`;
+        if (btnApply) btnApply.style.display = 'inline-flex';
+        if (notasBox && info.notas) {
+            notasBox.textContent = info.notas;
+            notasBox.style.display = 'block';
+        }
+    } else {
+        txt.innerHTML = `${escapeHtml(info.mensagem || 'Sistema atualizado.')} (Versão instalada: <strong>v${escapeHtml(info.versao_atual)}</strong>)`;
+        if (btnApply) btnApply.style.display = 'none';
+        if (notasBox) notasBox.style.display = 'none';
+    }
+}
+
+async function aplicarAtualizacaoAgora() {
+    if (!_ultimaInfoUpdate || !_ultimaInfoUpdate.download_url) return;
+    if (!_ultimaInfoUpdate.modo_executavel) {
+        alert('A atualização automática do .exe funciona apenas ao executar pelo legrug.exe.\nEm modo Python, rode "git pull" no terminal.');
+        return;
+    }
+    if (!confirm(`Deseja atualizar o Legrug para a versão v${_ultimaInfoUpdate.versao_nova}?\n\nUm backup preventivo automático do banco será criado antes de reiniciar o aplicativo.`)) {
+        return;
+    }
+    const btnApply = document.getElementById('btn-apply-update');
+    const txt = document.getElementById('update-status-texto');
+    if (btnApply) btnApply.disabled = true;
+    if (txt) txt.innerHTML = 'Criando backup preventivo e baixando nova versão... Aguarde alguns segundos.';
+
+    try {
+        const res = await fetch('/api/sistema/atualizar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ download_url: _ultimaInfoUpdate.download_url })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast('Atualização baixada! Reiniciando o Legrug...');
+            if (txt) txt.innerHTML = escapeHtml(data.dados.mensagem);
+        } else {
+            alert(data.erro || 'Erro ao aplicar atualização.');
+            if (btnApply) btnApply.disabled = false;
+        }
+    } catch (e) {
+        alert('Falha durante o download da atualização.');
+        if (btnApply) btnApply.disabled = false;
+    }
 }

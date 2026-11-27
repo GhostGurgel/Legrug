@@ -1,4 +1,5 @@
 """Servidor HTTP e API REST local para a interface Desktop do TorrefadorADM."""
+import base64
 import json
 import mimetypes
 import urllib.parse
@@ -22,10 +23,11 @@ from src.application.use_cases.ordem_servico_use_cases import (
 from src.application.use_cases.relatorio_use_cases import GerarRelatoriosUseCase
 from src.application.use_cases.rendimento_use_cases import GerenciarRendimentoUseCase
 from src.application.use_cases.tipo_servico_use_cases import GerenciarTabelaPrecosUseCase
-from src.config import PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
+from src.config import APP_VERSION, DATA_DIR, GITHUB_REPO, IS_FROZEN, PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
 from src.infrastructure.database.backup_service import BackupService
 from src.infrastructure.database.connection import DatabaseManager
 from src.infrastructure.pdf.nota_renderer import NotaCobrancaRenderer
+from src.infrastructure.updater.github_updater import GitHubUpdaterService
 from src.infrastructure.repositories.sqlite_cliente_repository import (
     SqliteClienteRepository,
 )
@@ -60,6 +62,7 @@ relatorio_use_case = GerarRelatoriosUseCase(relatorio_repo)
 rendimento_use_case = GerenciarRendimentoUseCase(rendimento_repo)
 backup_service = BackupService()
 nota_renderer = NotaCobrancaRenderer(PRINT_TEMPLATES_DIR)
+updater_service = GitHubUpdaterService()
 
 
 class TorrefadorRequestHandler(BaseHTTPRequestHandler):
@@ -93,7 +96,14 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(conteudo)
 
-    def _servir_arquivo(self, file_path: Path) -> None:
+    def _obter_caminho_logo(self) -> Path:
+        for ext in ("png", "jpg", "jpeg", "webp"):
+            candidato = DATA_DIR / f"logo_empresa.{ext}"
+            if candidato.exists() and candidato.is_file():
+                return candidato
+        return STATIC_DIR / "img" / "logo.jpg"
+
+    def _servir_arquivo(self, file_path: Path, no_cache: bool = False) -> None:
         if not file_path.exists() or not file_path.is_file():
             self.send_error(404, "Arquivo não encontrado")
             return
@@ -110,6 +120,8 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", f"{content_type}; charset=utf-8")
         else:
             self.send_header("Content-Type", content_type)
+        if no_cache:
+            self.send_header("Cache-Control", "no-store, max-age=0")
         self.send_header("Content-Length", str(len(conteudo)))
         self.end_headers()
         self.wfile.write(conteudo)
@@ -189,6 +201,10 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             cfg = fatura_use_case.obter_config_empresa()
             self._responder_json({"sucesso": True, "dados": cfg})
             return
+        elif path == "/api/config/logo":
+            logo_path = self._obter_caminho_logo()
+            self._servir_arquivo(logo_path, no_cache=True)
+            return
         elif path == "/api/relatorios/mensal":
             ano = int(query.get("ano", ["2026"])[0])
             dados = relatorio_use_case.painel_faturamento_mensal(ano=ano)
@@ -221,6 +237,20 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/auditoria":
             eventos = db_manager.listar_auditoria(limite=100)
             self._responder_json({"sucesso": True, "dados": eventos})
+            return
+        elif path == "/api/sistema/versao":
+            self._responder_json({
+                "sucesso": True,
+                "dados": {
+                    "versao_atual": APP_VERSION,
+                    "modo_executavel": IS_FROZEN,
+                    "repo": GITHUB_REPO,
+                },
+            })
+            return
+        elif path == "/api/sistema/atualizacao":
+            info = updater_service.verificar_atualizacao()
+            self._responder_json({"sucesso": True, "dados": info})
             return
         elif path.startswith("/api/backups/download/"):
             try:
@@ -323,6 +353,43 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 self._responder_json({"sucesso": True, "dados": res})
                 return
 
+            elif path == "/api/config/logo":
+                for ext in ("png", "jpg", "jpeg", "webp"):
+                    antigo = DATA_DIR / f"logo_empresa.{ext}"
+                    if antigo.exists():
+                        antigo.unlink()
+
+                if body.get("restaurar_padrao"):
+                    self._responder_json({"sucesso": True, "dados": {"padrao": True}})
+                    return
+
+                data_url = str(body.get("imagem_base64", "")).strip()
+                if not data_url.startswith("data:image/") or ";base64," not in data_url:
+                    raise ValueError("Formato de imagem inválido. Envie PNG, JPG ou WEBP.")
+                cabecalho, b64_dados = data_url.split(";base64,", 1)
+                mime = cabecalho[len("data:"):].lower()
+                ext_map = {
+                    "image/png": "png",
+                    "image/jpeg": "jpg",
+                    "image/jpg": "jpg",
+                    "image/webp": "webp",
+                }
+                if mime not in ext_map:
+                    raise ValueError("Tipo de imagem não suportado. Use PNG, JPG ou WEBP.")
+                raw_bytes = base64.b64decode(b64_dados)
+                if len(raw_bytes) > 2 * 1024 * 1024:
+                    raise ValueError("A imagem da logo deve ter no máximo 2 MB.")
+                destino = DATA_DIR / f"logo_empresa.{ext_map[mime]}"
+                destino.write_bytes(raw_bytes)
+                self._responder_json({"sucesso": True, "dados": {"arquivo": destino.name}})
+                return
+
+            elif path == "/api/sistema/atualizar":
+                download_url = str(body.get("download_url", "")).strip()
+                res_upd = updater_service.aplicar_atualizacao(download_url, backup_service)
+                self._responder_json({"sucesso": True, "dados": res_upd})
+                return
+
             self.send_error(404, "Rota POST não encontrada")
         except Exception as e:
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
@@ -416,6 +483,11 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             if path.startswith("/api/ordens/"):
                 ordem_id = int(path.split("/")[-1])
                 removido = ordem_use_case.excluir(ordem_id, motivo=motivo or "Estorno operacional")
+                self._responder_json({"sucesso": removido})
+                return
+            elif path.startswith("/api/servicos/"):
+                servico_id = int(path.split("/")[-1])
+                removido = servico_use_case.excluir(servico_id, motivo=motivo or "Desativação na tabela de preços")
                 self._responder_json({"sucesso": removido})
                 return
             elif path.startswith("/api/rendimentos/"):

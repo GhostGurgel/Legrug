@@ -19,7 +19,18 @@ class GerenciarClientesUseCase:
         nome_limpo = dto.nome.strip()
         existente = self.cliente_repo.buscar_por_nome(nome_limpo)
         if existente:
-            raise ValueError(f"Já existe um cliente cadastrado com o nome '{nome_limpo}'.")
+            if existente.ativo:
+                raise ValueError(f"Já existe um cliente cadastrado com o nome '{nome_limpo}'.")
+            existente.ativo = True
+            existente.tipo = TipoCliente(dto.tipo)
+            if dto.telefone:
+                existente.telefone = dto.telefone.strip()
+            if dto.email:
+                existente.email = dto.email.strip()
+            if dto.observacoes:
+                existente.observacoes = dto.observacoes.strip()
+            salvo = self.cliente_repo.salvar(existente)
+            return self._para_dto(salvo)
 
         cliente = Cliente(
             nome=nome_limpo,

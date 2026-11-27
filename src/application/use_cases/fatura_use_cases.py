@@ -78,6 +78,7 @@ class GerenciarFaturamentoUseCase:
                 "fatura_id": r["fatura_id"],
                 "ja_faturada": r["fatura_id"] is not None,
                 "observacoes": r["observacoes"],
+                "peso_torrado_kg": r.get("peso_torrado_kg"),
             })
         return pendentes
 

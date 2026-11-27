@@ -19,7 +19,13 @@ class GerenciarTabelaPrecosUseCase:
         nome_limpo = dto.nome.strip()
         existente = self.tipo_servico_repo.buscar_por_nome(nome_limpo)
         if existente:
-            raise ValueError(f"O serviço '{nome_limpo}' já existe na tabela de preços.")
+            if existente.ativo:
+                raise ValueError(f"O serviço '{nome_limpo}' já existe na tabela de preços.")
+            existente.preco_kg_verde = Decimal(str(dto.preco_kg_verde))
+            existente.descricao = dto.descricao.strip() if dto.descricao else None
+            existente.ativo = True
+            salvo = self.tipo_servico_repo.salvar(existente)
+            return self._para_dto(salvo)
 
         servico = TipoServico(
             nome=nome_limpo,
@@ -54,6 +60,9 @@ class GerenciarTabelaPrecosUseCase:
     def buscar_por_id(self, servico_id: int) -> Optional[TipoServicoOutputDTO]:
         servico = self.tipo_servico_repo.buscar_por_id(servico_id)
         return self._para_dto(servico) if servico else None
+
+    def excluir(self, servico_id: int, motivo: str = "Desativação na tabela de preços") -> bool:
+        return self.tipo_servico_repo.excluir(servico_id, motivo=motivo)
 
     @staticmethod
     def _para_dto(servico: TipoServico) -> TipoServicoOutputDTO:

@@ -5,9 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
-from src.config import BASE_DIR, DATABASE_PATH
-
-BACKUP_DIR = BASE_DIR / "backups"
+from src.config import BACKUP_DIR, DATABASE_PATH
 
 
 class BackupService:

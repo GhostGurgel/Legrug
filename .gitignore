@@ -11,6 +11,8 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+*.spec
+legrug.exe
 
 # Banco de dados e logs locais (produção)
 *.db

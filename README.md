@@ -1,4 +1,4 @@
-# TorrefadorADM — Sistema de Gestão de Torrefação (v1.0.0)
+# Legrug — Sistema de Gestão de Torrefação (v1.0.0)
 
 Sistema desktop offline para administração operacional da **Grão a Dois Torrefação**, substituindo cadernos físicos e planilhas manuais por um fluxo completo e automatizado:
 
@@ -62,12 +62,20 @@ TorrefadorADM/
 ### 1. Pré-Requisitos
 * Python 3.10 ou superior instalado no Windows (validado em Python 3.12).
 
-### 2. Executar o Aplicativo Imediatamente (Zero Dependências Externas)
-A aplicação principal opera sobre a biblioteca padrão do Python (`http.server`, `sqlite3`, `decimal`):
+### 2. Executar o Aplicativo Imediatamente
+* **Pelo Executável (Duplo Clique no Windows):** basta executar `legrug.exe` na raiz do projeto.
+* **Ou pelo terminal Python (Zero Dependências Externas):**
 ```powershell
 python -m src.presentation.app
 ```
-O sistema iniciará o servidor local em `http://127.0.0.1:8080` e abrirá automaticamente a interface no navegador (ou em janela nativa caso `pywebview` esteja instalado).
+O sistema iniciará o servidor local em `http://127.0.0.1:8080` e abrirá automaticamente o **Legrug** no navegador (ou em janela nativa caso `pywebview` esteja instalado).
+
+### 2.1. Como Gerar/Recompilar o `legrug.exe`
+```powershell
+pip install pyinstaller
+python -m PyInstaller --noconfirm --onefile --name legrug --add-data "src/presentation/templates;src/presentation/templates" --add-data "src/presentation/static;src/presentation/static" --add-data "src/presentation/print_templates;src/presentation/print_templates" legrug_launcher.py
+Copy-Item dist\legrug.exe .\legrug.exe -Force
+```
 
 ### 3. Importar Dados Históricos da Planilha (Opcional)
 Para consolidar clientes, tabela de preços e ordens históricas a partir de `Assets/Exemplo Planilha.xlsx`:

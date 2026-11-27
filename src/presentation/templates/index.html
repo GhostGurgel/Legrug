@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TorrefadorADM — Gestão de Torrefação</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-icon">☕</span>
+            <div>
+                <div class="brand-title">TorrefadorADM</div>
+                <div class="brand-badge">DESKTOP</div>
+            </div>
+        </div>
+
+        <ul class="nav-menu">
+            <li class="nav-item" data-tab="ordens">
+                <span>📋</span>
+                <span>Ordens de Serviço</span>
+            </li>
+            <li class="nav-item active" data-tab="clientes">
+                <span>👥</span>
+                <span>Clientes</span>
+            </li>
+            <li class="nav-item" data-tab="servicos">
+                <span>💲</span>
+                <span>Tabela de Preços</span>
+            </li>
+            <li class="nav-item" data-tab="faturamento">
+                <span>💰</span>
+                <span>Faturamento & Notas</span>
+            </li>
+            <li class="nav-item" data-tab="relatorios">
+                <span>📊</span>
+                <span>Relatórios</span>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            TorrefadorADM v1.0.0<br>
+            Ambiente Local Offline
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <!-- Tab 1: Clientes -->
+        <section id="tab-clientes" class="tab-view">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Gestão de Clientes</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Cadastre clientes avulsos e grandes produtores mensalistas.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="abrirModalCliente()">+ Novo Cliente</button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Clientes Cadastrados</div>
+                        <div>
+                            <input type="text" class="form-input" style="width: 260px;" placeholder="Buscar cliente por nome..." oninput="filtrarClientes(this.value)">
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Nome do Cliente</th>
+                                    <th>Modalidade</th>
+                                    <th>Telefone / WhatsApp</th>
+                                    <th>E-mail</th>
+                                    <th>Observações</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clientes-table-body">
+                                <!-- Preenchido dinamicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 2: Tabela de Preços -->
+        <section id="tab-servicos" class="tab-view" style="display: none;">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Tabela de Preços dos Serviços</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Valores cobrados por quilograma (kg) de café verde de entrada.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="abrirModalServico()">+ Novo Serviço</button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Serviços e Preços por KG Verde</div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo de Serviço</th>
+                                    <th>Preço por KG Verde</th>
+                                    <th>Descrição / Detalhes</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="servicos-table-body">
+                                <!-- Preenchido dinamicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Cliente -->
+    <div id="modal-cliente" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-cliente-title" class="modal-title">Novo Cliente</h3>
+                <button class="close-btn" onclick="fecharModal('modal-cliente')">&times;</button>
+            </div>
+            <form id="cliente-form">
+                <input type="hidden" id="cliente-id">
+                <div class="form-group">
+                    <label class="form-label">Nome Completo *</label>
+                    <input type="text" id="cliente-nome" class="form-input" required placeholder="Ex.: Fazenda Bela Vista">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Modalidade de Cobrança *</label>
+                    <select id="cliente-tipo" class="form-select">
+                        <option value="AVULSO">Avulso (Paga por lote/serviço)</option>
+                        <option value="MENSALISTA">Mensalista (Acumula faturamento no mês)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Telefone / WhatsApp</label>
+                    <input type="text" id="cliente-telefone" class="form-input" placeholder="(00) 00000-0000">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">E-mail</label>
+                    <input type="email" id="cliente-email" class="form-input" placeholder="contato@cliente.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Observações</label>
+                    <textarea id="cliente-obs" class="form-textarea" rows="2" placeholder="Instruções de contato, preferências..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-cliente')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Servico -->
+    <div id="modal-servico" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-servico-title" class="modal-title">Novo Serviço na Tabela</h3>
+                <button class="close-btn" onclick="fecharModal('modal-servico')">&times;</button>
+            </div>
+            <form id="servico-form">
+                <input type="hidden" id="servico-id">
+                <div class="form-group">
+                    <label class="form-label">Nome do Serviço *</label>
+                    <input type="text" id="servico-nome" class="form-input" required placeholder="Ex.: Torra Padrão">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Preço por KG de Café Verde (R$) *</label>
+                    <input type="text" id="servico-preco" class="form-input" required placeholder="Ex.: 4.50 ou 4,50">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Descrição</label>
+                    <textarea id="servico-desc" class="form-textarea" rows="2" placeholder="Detalhes do serviço..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-servico')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Serviço</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Dependências do Sistema de Produção
+pydantic>=2.0.0
+jinja2>=3.1.2
+pywebview>=5.0.0
+# Nota: SQLite (sqlite3) e manipulação decimal são nativos da biblioteca padrão do Python

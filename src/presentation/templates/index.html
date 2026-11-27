@@ -113,11 +113,133 @@
                                     <th>Valor do Serviço (R$)</th>
                                     <th style="width: 140px;">Status do Pedido</th>
                                     <th>OBS / Anotações</th>
-                                    <th style="text-align: right; width: 80px;">Ações</th>
+                                    <th style="text-align: right; width: 130px;">Ações</th>
                                 </tr>
                             </thead>
                             <tbody id="ordens-table-body">
                                 <!-- Preenchido dinamicamente com cores correspondentes -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tab 3: Faturamento & Notas (Consolidado em Lote e Avulso) -->
+        <section id="tab-faturamento" class="tab-view" style="display: none;">
+            <header class="header">
+                <div>
+                    <h1 class="header-title">Faturamento & Emissão de Notas</h1>
+                    <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Selecione serviços pendentes, gere notas personalizadas em PDF e dê baixa em lote.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="abrirModalConfigEmpresa()">⚙️ Dados da Nota / PIX</button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <!-- Fechamento Consolidado -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Fechamento de Cobrança (Seleção em Lote)</div>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <select id="fat-cliente" class="form-select" style="width: 240px;" onchange="carregarPendentesFaturamento()">
+                                <option value="">Selecione o Cliente...</option>
+                            </select>
+                            <select id="fat-mes" class="form-select" style="width: 150px;" onchange="carregarPendentesFaturamento()">
+                                <option value="">Todos os Meses</option>
+                                <option value="1">Janeiro</option>
+                                <option value="2">Fevereiro</option>
+                                <option value="3">Março</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Maio</option>
+                                <option value="6">Junho</option>
+                                <option value="7">Julho</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Setembro</option>
+                                <option value="10">Outubro</option>
+                                <option value="11">Novembro</option>
+                                <option value="12">Dezembro</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="selecionarTodosPendentes(true)">Marcar Todos</button>
+                            <button class="btn btn-secondary" onclick="selecionarTodosPendentes(false)">Limpar</button>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 42px; text-align: center;">✓</th>
+                                    <th style="width: 100px;">Data</th>
+                                    <th>Serviço</th>
+                                    <th>Quantidade (kg)</th>
+                                    <th>Valor Unit.</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                    <th>OBS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fat-pendentes-body">
+                                <tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 28px;">Selecione um cliente acima para listar os serviços em aberto para faturamento.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Resumo de Fechamento e Botões de Emissão -->
+                    <div class="calc-preview-box" style="margin-top: 16px; flex-wrap: wrap; gap: 16px;">
+                        <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center;">
+                            <div>
+                                <div class="calc-preview-label">Itens Selecionados</div>
+                                <strong id="fat-resumo-qtd" style="font-size: 16px;">0 lotes</strong>
+                            </div>
+                            <div>
+                                <div class="calc-preview-label">Peso Total (Verde)</div>
+                                <strong id="fat-resumo-kg" style="font-size: 16px;">0,00 kg</strong>
+                            </div>
+                            <div>
+                                <label class="calc-preview-label" for="fat-desconto-extra">Desconto Extra (R$)</label>
+                                <input type="text" id="fat-desconto-extra" class="form-input" style="width: 110px; padding: 5px 8px;" value="0,00" oninput="recalcularResumoFatura()">
+                            </div>
+                            <div>
+                                <label class="calc-preview-label" for="fat-obs">Obs. da Nota</label>
+                                <input type="text" id="fat-obs" class="form-input" style="width: 220px; padding: 5px 8px;" placeholder="Ex.: Fechamento mensal...">
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="calc-preview-label">TOTAL LÍQUIDO DA NOTA</div>
+                            <div class="calc-preview-val" id="fat-resumo-total">R$ 0,00</div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions" style="margin-top: 14px;">
+                        <button class="btn btn-secondary" onclick="emitirFaturaSelecionada(false)">📄 Gerar Nota PDF (Em Aberto)</button>
+                        <button class="btn btn-primary" onclick="emitirFaturaSelecionada(true)">✅ Gerar Nota PDF + Dar Baixa em Lote (Pago)</button>
+                    </div>
+                </div>
+
+                <!-- Histórico de Notas Emitidas -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Histórico de Notas de Cobrança Emitidas</div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Nº Nota</th>
+                                    <th>Emissão</th>
+                                    <th>Cliente</th>
+                                    <th>Referência</th>
+                                    <th>Lotes</th>
+                                    <th>Peso Verde</th>
+                                    <th>Total Líquido</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fat-historico-body">
+                                <tr><td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 24px;">Nenhuma nota emitida ainda.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -326,6 +448,48 @@
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-servico')">Cancelar</button>
                     <button type="submit" class="btn btn-primary">Salvar Serviço</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Configurações da Nota / PIX -->
+    <div id="modal-config-empresa" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">Dados da Torrefação e Chave PIX</h3>
+                <button class="close-btn" onclick="fecharModal('modal-config-empresa')">&times;</button>
+            </div>
+            <form id="config-empresa-form">
+                <div class="form-group">
+                    <label class="form-label">Nome da Torrefação (Cabeçalho da Nota)</label>
+                    <input type="text" id="cfg-nome" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Endereço Completo</label>
+                    <input type="text" id="cfg-endereco" class="form-input">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">CNPJ</label>
+                        <input type="text" id="cfg-cnpj" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Telefone / WhatsApp</label>
+                        <input type="text" id="cfg-telefone" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">E-mail</label>
+                    <input type="text" id="cfg-email" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Chave PIX (Exibida na Nota de Cobrança)</label>
+                    <input type="text" id="cfg-pix" class="form-input" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-config-empresa')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Dados da Nota</button>
                 </div>
             </form>
         </div>

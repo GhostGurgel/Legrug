@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nota de Cobrança — Grão a Dois Torrefação</title>
+    <link rel="stylesheet" href="/print_templates/nota_servico.css">
+</head>
+<body>
+    <!-- Barra de Controle (Oculta automaticamente ao exportar PDF / imprimir) -->
+    <div class="action-toolbar">
+        <div class="toolbar-info">
+            💡 Clique em <strong>Exportar / Salvar PDF</strong> e escolha <em>"Salvar como PDF"</em> para enviar pelo WhatsApp.
+        </div>
+        <div class="toolbar-actions">
+            <button class="btn-outline" onclick="copiarChavePix()">Copiar Chave PIX</button>
+            <button class="btn-print" onclick="exportarPDF()">📄 Exportar / Salvar PDF</button>
+        </div>
+    </div>
+
+    <!-- Documento A4 da Nota de Cobrança -->
+    <article class="nota-sheet">
+        <header class="nota-header">
+            <div class="empresa-bloco">
+                <img src="/static/img/logo.jpg" alt="Logo Grão a Dois" class="empresa-logo">
+                <div>
+                    <div class="empresa-nome" id="emp-nome">GRÃO A DOIS HUNTERS — TORREFAÇÃO</div>
+                    <div class="empresa-slogan" id="emp-slogan">PESSOAS • HISTÓRIA • TERRITÓRIO</div>
+                    <div class="empresa-detalhes">
+                        <div id="emp-endereco"></div>
+                        <div id="emp-cnpj"></div>
+                        <div id="emp-contato"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="nota-badge-box">
+                <div class="nota-titulo">Nota de Cobrança / OS</div>
+                <div class="nota-numero" id="nota-numero">OS-2026-0001</div>
+                <span class="nota-status-tag tag-EMITIDA" id="nota-status">EM ABERTO</span>
+            </div>
+        </header>
+
+        <section class="nota-body">
+            <!-- Dados do Cliente -->
+            <div class="cliente-grid">
+                <div>
+                    <div class="campo-label">Cliente / Produtor</div>
+                    <div class="campo-valor" id="cli-nome">-</div>
+                    <div class="campo-sub" id="cli-contato">-</div>
+                </div>
+                <div style="text-align: right;">
+                    <div class="campo-label">Data de Emissão</div>
+                    <div class="campo-valor" id="nota-emissao">-</div>
+                    <div class="campo-sub" id="nota-referencia">-</div>
+                </div>
+            </div>
+
+            <!-- Tabela Discriminada de Serviços -->
+            <div class="section-label">Discriminação dos Serviços de Torrefação (Base: KG Café Verde)</div>
+            <table class="itens-table">
+                <thead>
+                    <tr>
+                        <th style="width: 95px;">Data</th>
+                        <th>Serviço / Lote</th>
+                        <th class="num" style="width: 110px;">Qtd (Kg)</th>
+                        <th class="num" style="width: 110px;">Valor Unit.</th>
+                        <th class="num" style="width: 120px;">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="nota-itens-body">
+                    <!-- Preenchido via nota_servico.js -->
+                </tbody>
+            </table>
+
+            <!-- Resumo Financeiro e PIX -->
+            <div class="resumo-grid">
+                <div>
+                    <div class="pix-box">
+                        <div class="pix-title">Dados para Pagamento (PIX)</div>
+                        <div class="pix-chave" id="pix-chave">-</div>
+                    </div>
+                    <div class="obs-box" id="nota-observacoes"></div>
+                </div>
+
+                <div class="totais-box">
+                    <div class="total-row">
+                        <span>Peso Total (Café Verde)</span>
+                        <strong id="total-peso">0,00 kg</strong>
+                    </div>
+                    <div class="total-row">
+                        <span>Subtotal dos Serviços</span>
+                        <strong id="total-bruto">R$ 0,00</strong>
+                    </div>
+                    <div class="total-row">
+                        <span>Desconto na Nota</span>
+                        <strong id="total-desconto">R$ 0,00</strong>
+                    </div>
+                    <div class="total-row destaque">
+                        <span>TOTAL A PAGAR</span>
+                        <span id="total-liquido">R$ 0,00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Assinaturas -->
+            <div class="assinaturas-grid">
+                <div class="assinatura-linha" id="assinatura-cli">Cliente</div>
+                <div class="assinatura-linha" id="assinatura-resp">Responsável</div>
+            </div>
+        </section>
+
+        <footer class="nota-footer">
+            <span>TorrefadorADM • Documento emitido eletronicamente</span>
+            <span>Grão a Dois Hunters — Qualidade da Origem à Xícara</span>
+        </footer>
+    </article>
+
+    <script>
+        window.__DADOS_NOTA__ = /*__DADOS_NOTA_JSON__*/{};
+    </script>
+    <script src="/print_templates/nota_servico.js"></script>
+</body>
+</html>

@@ -9,17 +9,15 @@ from src.application.dtos.ordem_servico_dto import (
 from src.domain.enums.status_servico import StatusServico
 from src.domain.models.ordem_servico import OrdemServico
 from src.domain.repositories.cliente_repository import ClienteRepository
+from src.domain.repositories.ordem_servico_repository import OrdemServicoRepository
 from src.domain.repositories.tipo_servico_repository import TipoServicoRepository
-from src.infrastructure.repositories.sqlite_ordem_servico_repository import (
-    SqliteOrdemServicoRepository,
-)
 
 class GerenciarOrdensServicoUseCase:
     """Orquestrador do ciclo de vida das ordens de serviço."""
 
     def __init__(
         self,
-        ordem_repo: SqliteOrdemServicoRepository,
+        ordem_repo: OrdemServicoRepository,
         cliente_repo: ClienteRepository,
         servico_repo: TipoServicoRepository,
     ) -> None:

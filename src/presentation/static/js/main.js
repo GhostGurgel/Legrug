@@ -20,7 +20,9 @@ const state = {
     mesAtual: new Date().getMonth() + 1,
     ordens: [],
     clientes: [],
-    servicos: []
+    servicos: [],
+    pendentesFaturamento: [],
+    faturas: []
 };
 
 // Inicialização
@@ -39,8 +41,8 @@ function initNavigation() {
     navItems.forEach(item => {
         item.addEventListener('click', () => {
             const tab = item.getAttribute('data-tab');
-            if (tab === 'faturamento' || tab === 'relatorios') {
-                mostrarToast('Módulo em desenvolvimento nas Sprints 3 e 4.');
+            if (tab === 'relatorios') {
+                mostrarToast('Módulo de Relatórios Gerenciais previsto para a Sprint 4.');
                 return;
             }
             navItems.forEach(i => i.classList.remove('active'));
@@ -50,6 +52,11 @@ function initNavigation() {
             const targetView = document.getElementById(`tab-${tab}`);
             if (targetView) targetView.style.display = 'block';
             state.currentTab = tab;
+
+            if (tab === 'faturamento') {
+                preencherSelectClientesFaturamento();
+                carregarHistoricoFaturas();
+            }
         });
     });
 }
@@ -118,7 +125,8 @@ function renderizarOrdens(lista) {
                 </span>
             </td>
             <td><span style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(o.observacoes || '-')}</span></td>
-            <td style="text-align: right;">
+            <td style="text-align: right; white-space: nowrap;">
+                <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; margin-right: 4px;" title="Emitir Nota de Cobrança Avulsa" onclick="emitirNotaAvulsa(${o.id}, ${o.cliente_id})">📄 Nota</button>
                 <button class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="excluirOrdem(${o.id})">Excluir</button>
             </td>
         `;
@@ -444,6 +452,303 @@ function initForms() {
             alert('Falha na comunicação com o servidor local.');
         }
     });
+    // Config Empresa Form
+    const configForm = document.getElementById('config-empresa-form');
+    if (configForm) {
+        configForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                nome_empresa: document.getElementById('cfg-nome').value,
+                endereco: document.getElementById('cfg-endereco').value,
+                cnpj: document.getElementById('cfg-cnpj').value,
+                telefone: document.getElementById('cfg-telefone').value,
+                email: document.getElementById('cfg-email').value,
+                chave_pix: document.getElementById('cfg-pix').value
+            };
+            try {
+                const res = await fetch('/api/config/empresa', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    fecharModal('modal-config-empresa');
+                    mostrarToast('Dados da nota e chave PIX atualizados!');
+                } else {
+                    alert(data.erro || 'Erro ao salvar configurações.');
+                }
+            } catch (err) {
+                alert('Falha ao salvar configurações da empresa.');
+            }
+        });
+    }
+}
+
+// ==================== FATURAMENTO & EMISSÃO DE NOTAS ====================
+
+function preencherSelectClientesFaturamento() {
+    const sel = document.getElementById('fat-cliente');
+    if (!sel) return;
+    const valorAnterior = sel.value;
+    sel.innerHTML = '<option value="">Selecione o Cliente...</option>';
+    state.clientes.forEach(c => {
+        sel.innerHTML += `<option value="${c.id}">${escapeHtml(c.nome)} (${c.tipo_label})</option>`;
+    });
+    if (valorAnterior) sel.value = valorAnterior;
+}
+
+async function carregarPendentesFaturamento() {
+    const clienteId = document.getElementById('fat-cliente')?.value;
+    const mes = document.getElementById('fat-mes')?.value;
+    const tbody = document.getElementById('fat-pendentes-body');
+    if (!tbody) return;
+
+    if (!clienteId) {
+        state.pendentesFaturamento = [];
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 28px;">Selecione um cliente acima para listar os serviços em aberto para faturamento.</td></tr>';
+        recalcularResumoFatura();
+        return;
+    }
+
+    let url = `/api/faturamento/pendentes?cliente_id=${clienteId}&ano=${state.anoAtual}`;
+    if (mes) url += `&mes=${mes}`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.sucesso) {
+            state.pendentesFaturamento = data.dados;
+            renderizarPendentesFaturamento();
+        }
+    } catch (e) {
+        console.error('Erro ao carregar pendentes:', e);
+    }
+}
+
+function renderizarPendentesFaturamento() {
+    const tbody = document.getElementById('fat-pendentes-body');
+    tbody.innerHTML = '';
+
+    if (state.pendentesFaturamento.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 28px;">Nenhum serviço em aberto encontrado para este cliente/período.</td></tr>';
+        recalcularResumoFatura();
+        return;
+    }
+
+    state.pendentesFaturamento.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = `row-status-${item.status}`;
+        const checked = item.status === 'FEITO' ? 'checked' : '';
+        tr.innerHTML = `
+            <td style="text-align: center;">
+                <input type="checkbox" class="fat-check-item" data-id="${item.id}" data-kg="${item.peso_kg_verde}" data-total="${item.valor_total}" ${checked} onchange="recalcularResumoFatura()">
+            </td>
+            <td><strong>${item.data_entrada_formatada}</strong></td>
+            <td>${escapeHtml(item.servico_nome)}</td>
+            <td><strong>${item.peso_formatado}</strong></td>
+            <td>${item.preco_unitario_formatado}</td>
+            <td><strong>${item.valor_total_formatado}</strong></td>
+            <td><span class="status-pill pill-${item.status}">${item.status === 'FEITO' ? 'Feito' : 'Para Fazer'}</span></td>
+            <td><span style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(item.observacoes || '-')}</span></td>
+        `;
+        tbody.appendChild(tr);
+    });
+    recalcularResumoFatura();
+}
+
+function selecionarTodosPendentes(marcar) {
+    document.querySelectorAll('.fat-check-item').forEach(cb => { cb.checked = marcar; });
+    recalcularResumoFatura();
+}
+
+function recalcularResumoFatura() {
+    let qtd = 0;
+    let totalKg = 0;
+    let subtotal = 0;
+
+    document.querySelectorAll('.fat-check-item:checked').forEach(cb => {
+        qtd += 1;
+        totalKg += parseFloat(cb.getAttribute('data-kg')) || 0;
+        subtotal += parseFloat(cb.getAttribute('data-total')) || 0;
+    });
+
+    const descInput = (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.');
+    const descontoExtra = parseFloat(descInput) || 0;
+    const liquido = Math.max(0, subtotal - descontoExtra);
+
+    const elQtd = document.getElementById('fat-resumo-qtd');
+    const elKg = document.getElementById('fat-resumo-kg');
+    const elTot = document.getElementById('fat-resumo-total');
+    if (elQtd) elQtd.innerText = `${qtd} lote${qtd === 1 ? '' : 's'}`;
+    if (elKg) elKg.innerText = `${totalKg.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+    if (elTot) elTot.innerText = `R$ ${liquido.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+async function emitirFaturaSelecionada(marcarPago) {
+    const clienteId = parseInt(document.getElementById('fat-cliente')?.value || '0');
+    if (!clienteId) {
+        alert('Selecione um cliente primeiro.');
+        return;
+    }
+
+    const ordemIds = [];
+    document.querySelectorAll('.fat-check-item:checked').forEach(cb => {
+        ordemIds.push(parseInt(cb.getAttribute('data-id')));
+    });
+
+    if (ordemIds.length === 0) {
+        alert('Selecione pelo menos um serviço na tabela para gerar a nota.');
+        return;
+    }
+
+    if (marcarPago && !confirm(`Confirmar emissão da nota e dar baixa em lote (${ordemIds.length} serviço(s)) como PAGO?`)) {
+        return;
+    }
+
+    const mesVal = document.getElementById('fat-mes')?.value;
+    const payload = {
+        cliente_id: clienteId,
+        ordem_ids: ordemIds,
+        desconto_extra: (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.'),
+        referencia_mes: mesVal ? parseInt(mesVal) : null,
+        referencia_ano: state.anoAtual,
+        observacoes: document.getElementById('fat-obs')?.value || '',
+        marcar_pago: marcarPago
+    };
+
+    try {
+        const res = await fetch('/api/faturas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Nota ${data.dados.numero_nota} gerada com sucesso!`);
+            window.open(`/nota/${data.dados.id}`, '_blank');
+            carregarPendentesFaturamento();
+            carregarHistoricoFaturas();
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao gerar nota.');
+        }
+    } catch (e) {
+        alert('Falha na comunicação com o servidor local.');
+    }
+}
+
+async function emitirNotaAvulsa(ordemId, clienteId) {
+    try {
+        const res = await fetch('/api/faturas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                cliente_id: clienteId,
+                ordem_ids: [ordemId],
+                desconto_extra: '0.00',
+                referencia_mes: state.mesAtual,
+                referencia_ano: state.anoAtual,
+                marcar_pago: false
+            })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Nota avulsa ${data.dados.numero_nota} gerada!`);
+            window.open(`/nota/${data.dados.id}`, '_blank');
+        } else {
+            alert(data.erro || 'Erro ao emitir nota avulsa.');
+        }
+    } catch (e) {
+        alert('Falha ao emitir nota avulsa.');
+    }
+}
+
+async function carregarHistoricoFaturas() {
+    const tbody = document.getElementById('fat-historico-body');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/faturas');
+        const data = await res.json();
+        if (data.sucesso) {
+            state.faturas = data.dados;
+            renderizarHistoricoFaturas();
+        }
+    } catch (e) {
+        console.error('Erro ao carregar histórico de faturas:', e);
+    }
+}
+
+function renderizarHistoricoFaturas() {
+    const tbody = document.getElementById('fat-historico-body');
+    tbody.innerHTML = '';
+
+    if (state.faturas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 24px;">Nenhuma nota emitida ainda.</td></tr>';
+        return;
+    }
+
+    state.faturas.forEach(f => {
+        const tr = document.createElement('tr');
+        const isPaga = f.status === 'PAGA';
+        const pillClass = isPaga ? 'pill-PAGO' : 'pill-FEITO';
+        const btnPagar = isPaga
+            ? ''
+            : `<button class="btn btn-primary" style="padding: 4px 8px; font-size: 11px; margin-left: 4px;" onclick="confirmarPagamentoFatura(${f.id})">✅ Baixar Lote</button>`;
+
+        tr.innerHTML = `
+            <td><strong>${escapeHtml(f.numero_nota)}</strong></td>
+            <td>${f.data_emissao_formatada}</td>
+            <td><strong>${escapeHtml(f.cliente_nome)}</strong></td>
+            <td>${escapeHtml(f.referencia_texto)}</td>
+            <td>${f.qtd_itens}</td>
+            <td>${f.peso_total_formatado}</td>
+            <td><strong>${f.valor_liquido_formatado}</strong></td>
+            <td><span class="status-pill ${pillClass}">${isPaga ? 'PAGA' : 'EM ABERTO'}</span></td>
+            <td style="text-align: right; white-space: nowrap;">
+                <a class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; text-decoration: none;" href="/nota/${f.id}" target="_blank">📄 Abrir PDF</a>
+                ${btnPagar}
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function confirmarPagamentoFatura(faturaId) {
+    if (!confirm('Confirmar recebimento desta nota e marcar todos os seus serviços como PAGO em lote?')) return;
+    try {
+        const res = await fetch(`/api/faturas/${faturaId}/pagar`, { method: 'PUT' });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast('Pagamento confirmado e todos os serviços marcados como PAGO!');
+            carregarHistoricoFaturas();
+            carregarPendentesFaturamento();
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao baixar fatura.');
+        }
+    } catch (e) {
+        alert('Erro de comunicação ao confirmar pagamento.');
+    }
+}
+
+async function abrirModalConfigEmpresa() {
+    try {
+        const res = await fetch('/api/config/empresa');
+        const data = await res.json();
+        if (data.sucesso) {
+            const cfg = data.dados;
+            document.getElementById('cfg-nome').value = cfg.nome_empresa || '';
+            document.getElementById('cfg-endereco').value = cfg.endereco || '';
+            document.getElementById('cfg-cnpj').value = cfg.cnpj || '';
+            document.getElementById('cfg-telefone').value = cfg.telefone || '';
+            document.getElementById('cfg-email').value = cfg.email || '';
+            document.getElementById('cfg-pix').value = cfg.chave_pix || '';
+            document.getElementById('modal-config-empresa').style.display = 'flex';
+        }
+    } catch (e) {
+        alert('Erro ao carregar dados da empresa.');
+    }
 }
 
 function abrirModalCliente() {

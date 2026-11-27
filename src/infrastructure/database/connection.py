@@ -48,10 +48,45 @@ CREATE TABLE IF NOT EXISTS ordens_servico (
     FOREIGN KEY (tipo_servico_id) REFERENCES tipos_servico(id)
 );
 
+CREATE TABLE IF NOT EXISTS faturas_cobranca (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    numero_nota TEXT NOT NULL UNIQUE,
+    cliente_id INTEGER NOT NULL,
+    data_emissao TEXT NOT NULL,
+    referencia_mes INTEGER,
+    referencia_ano INTEGER,
+    peso_total_kg TEXT NOT NULL,
+    valor_bruto TEXT NOT NULL,
+    desconto_extra TEXT NOT NULL DEFAULT '0.00',
+    valor_liquido TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'EMITIDA',
+    observacoes TEXT,
+    criado_em TEXT NOT NULL,
+    pago_em TEXT,
+    FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+);
+
+CREATE TABLE IF NOT EXISTS configuracoes_empresa (
+    chave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO configuracoes_empresa (chave, valor) VALUES
+    ('nome_empresa', 'GRÃO A DOIS HUNTERS — TORREFAÇÃO'),
+    ('slogan', 'PESSOAS • HISTÓRIA • TERRITÓRIO'),
+    ('endereco', 'Rua João Lopes de Oliveira, Nº 442 — Ponte Alta de Minas, Carangola/MG'),
+    ('cnpj', '45.343.292/0001'),
+    ('telefone', '(32) 99924-1309'),
+    ('email', 'graoadois@hotmail.com'),
+    ('chave_pix', '45.343.292/0001 (CNPJ) — Grão a Dois'),
+    ('responsavel', 'Grão a Dois Torrefação');
+
 CREATE INDEX IF NOT EXISTS idx_clientes_nome ON clientes(nome);
 CREATE INDEX IF NOT EXISTS idx_ordens_servico_cliente ON ordens_servico(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_ordens_servico_data ON ordens_servico(data_entrada);
 CREATE INDEX IF NOT EXISTS idx_ordens_servico_status ON ordens_servico(status);
+CREATE INDEX IF NOT EXISTS idx_ordens_servico_fatura ON ordens_servico(fatura_id);
+CREATE INDEX IF NOT EXISTS idx_faturas_cliente ON faturas_cobranca(cliente_id);
 """
 
 class DatabaseManager:
@@ -59,17 +94,23 @@ class DatabaseManager:
 
     def __init__(self, db_path: str = DATABASE_PATH) -> None:
         self.db_path = db_path
-        if self.db_path != ":memory:":
+        self._memory_conn: sqlite3.Connection | None = None
+        if self.db_path == ":memory:":
+            self._memory_conn = sqlite3.connect(":memory:", timeout=30.0)
+            self._memory_conn.row_factory = sqlite3.Row
+            self._memory_conn.execute("PRAGMA foreign_keys = ON;")
+        else:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self.inicializar_banco()
 
     def get_connection(self) -> sqlite3.Connection:
-        """Cria uma nova conexão com WAL mode e row factory."""
+        """Cria uma nova conexão com WAL mode e row factory (ou reutiliza conexão :memory:)."""
+        if self._memory_conn is not None:
+            return self._memory_conn
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
-        if self.db_path != ":memory:":
-            conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA journal_mode = WAL;")
         return conn
 
     @contextmanager
@@ -83,7 +124,8 @@ class DatabaseManager:
             conn.rollback()
             raise
         finally:
-            conn.close()
+            if self._memory_conn is None:
+                conn.close()
 
     def inicializar_banco(self) -> None:
         """Executa o script DDL inicial se o schema ainda não existir."""

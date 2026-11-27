@@ -1,7 +1,6 @@
 """Servidor HTTP e API REST local para a interface Desktop do TorrefadorADM."""
 import json
 import mimetypes
-import os
 import urllib.parse
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -9,20 +8,26 @@ from pathlib import Path
 from typing import Any, Dict
 
 from src.application.dtos.cliente_dto import AtualizarClienteDTO, CriarClienteDTO
+from src.application.dtos.fatura_dto import GerarFaturaDTO
 from src.application.dtos.ordem_servico_dto import CriarOrdemServicoDTO
 from src.application.dtos.tipo_servico_dto import (
     AtualizarTipoServicoDTO,
     CriarTipoServicoDTO,
 )
 from src.application.use_cases.cliente_use_cases import GerenciarClientesUseCase
+from src.application.use_cases.fatura_use_cases import GerenciarFaturamentoUseCase
 from src.application.use_cases.ordem_servico_use_cases import (
     GerenciarOrdensServicoUseCase,
 )
 from src.application.use_cases.tipo_servico_use_cases import GerenciarTabelaPrecosUseCase
-from src.config import STATIC_DIR, TEMPLATES_DIR
+from src.config import PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
 from src.infrastructure.database.connection import DatabaseManager
+from src.infrastructure.pdf.nota_renderer import NotaCobrancaRenderer
 from src.infrastructure.repositories.sqlite_cliente_repository import (
     SqliteClienteRepository,
+)
+from src.infrastructure.repositories.sqlite_fatura_repository import (
+    SqliteFaturaRepository,
 )
 from src.infrastructure.repositories.sqlite_ordem_servico_repository import (
     SqliteOrdemServicoRepository,
@@ -36,10 +41,14 @@ db_manager = DatabaseManager()
 cliente_repo = SqliteClienteRepository(db_manager)
 tipo_servico_repo = SqliteTipoServicoRepository(db_manager)
 ordem_repo = SqliteOrdemServicoRepository(db_manager)
+fatura_repo = SqliteFaturaRepository(db_manager)
 
 cliente_use_case = GerenciarClientesUseCase(cliente_repo)
 servico_use_case = GerenciarTabelaPrecosUseCase(tipo_servico_repo)
 ordem_use_case = GerenciarOrdensServicoUseCase(ordem_repo, cliente_repo, tipo_servico_repo)
+fatura_use_case = GerenciarFaturamentoUseCase(fatura_repo, ordem_repo, cliente_repo)
+nota_renderer = NotaCobrancaRenderer(PRINT_TEMPLATES_DIR)
+
 
 class TorrefadorRequestHandler(BaseHTTPRequestHandler):
     """Manipulador de requisições HTTP locais."""
@@ -56,6 +65,14 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _responder_html(self, html: str, status: int = 200) -> None:
+        payload = html.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def _servir_arquivo(self, file_path: Path) -> None:
         if not file_path.exists() or not file_path.is_file():
             self.send_error(404, "Arquivo não encontrado")
@@ -69,7 +86,10 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             conteudo = f.read()
 
         self.send_response(200)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        else:
+            self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(conteudo)))
         self.end_headers()
         self.wfile.write(conteudo)
@@ -94,6 +114,22 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             rel_path = path[len("/static/"):]
             self._servir_arquivo(STATIC_DIR / rel_path)
             return
+        elif path.startswith("/print_templates/"):
+            rel_path = path[len("/print_templates/"):]
+            self._servir_arquivo(PRINT_TEMPLATES_DIR / rel_path)
+            return
+        elif path.startswith("/nota/"):
+            try:
+                fatura_id = int(path.split("/")[-1])
+                dados_nota = fatura_use_case.obter_dados_para_nota(fatura_id)
+                if not dados_nota:
+                    self.send_error(404, "Nota de cobrança não encontrada")
+                    return
+                html = nota_renderer.renderizar_html(dados_nota)
+                self._responder_html(html)
+            except Exception as e:
+                self.send_error(400, f"Erro ao renderizar nota: {e}")
+            return
 
         # Rotas da API REST
         if path == "/api/clientes":
@@ -112,6 +148,26 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
 
             ordens = ordem_use_case.listar(mes=mes, ano=ano, cliente_id=cliente_id, status=status)
             self._responder_json({"sucesso": True, "dados": [o.__dict__ for o in ordens]})
+            return
+        elif path == "/api/faturamento/pendentes":
+            cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
+            mes = int(query["mes"][0]) if "mes" in query and query["mes"][0] else None
+            ano = int(query["ano"][0]) if "ano" in query and query["ano"][0] else None
+            incluir_fazer = query.get("incluir_para_fazer", ["1"])[0] != "0"
+
+            pendentes = fatura_use_case.listar_pendentes_para_faturamento(
+                cliente_id=cliente_id, mes=mes, ano=ano, incluir_para_fazer=incluir_fazer
+            )
+            self._responder_json({"sucesso": True, "dados": pendentes})
+            return
+        elif path == "/api/faturas":
+            cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
+            faturas = fatura_use_case.listar_faturas(cliente_id=cliente_id)
+            self._responder_json({"sucesso": True, "dados": faturas})
+            return
+        elif path == "/api/config/empresa":
+            cfg = fatura_use_case.obter_config_empresa()
+            self._responder_json({"sucesso": True, "dados": cfg})
             return
 
         self.send_error(404, "Rota não encontrada")
@@ -158,6 +214,21 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 self._responder_json({"sucesso": True, "dados": criado_o.__dict__}, status=201)
                 return
 
+            elif path == "/api/faturas":
+                desc_extra = Decimal(str(body.get("desconto_extra", "0")).replace(",", "."))
+                dto_f = GerarFaturaDTO(
+                    cliente_id=int(body["cliente_id"]),
+                    ordem_ids=[int(x) for x in body.get("ordem_ids", [])],
+                    desconto_extra=desc_extra,
+                    referencia_mes=int(body["referencia_mes"]) if body.get("referencia_mes") else None,
+                    referencia_ano=int(body["referencia_ano"]) if body.get("referencia_ano") else None,
+                    observacoes=body.get("observacoes"),
+                    marcar_pago=bool(body.get("marcar_pago", False)),
+                )
+                fatura = fatura_use_case.gerar_fatura(dto_f)
+                self._responder_json({"sucesso": True, "dados": fatura.__dict__}, status=201)
+                return
+
             self.send_error(404, "Rota POST não encontrada")
         except Exception as e:
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
@@ -195,8 +266,7 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 self._responder_json({"sucesso": True, "dados": atualizado_s.__dict__})
                 return
 
-            elif "/status" in path:
-                # Exemplo: /api/ordens/10/status
+            elif path.startswith("/api/ordens/") and path.endswith("/status"):
                 partes = path.strip("/").split("/")
                 ordem_id = int(partes[2])
                 novo_status = body.get("status", "")
@@ -205,6 +275,21 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                     self._responder_json({"sucesso": True, "dados": atualizada_o.__dict__})
                 else:
                     self._responder_json({"sucesso": False, "erro": "Ordem não encontrada"}, status=404)
+                return
+
+            elif path.startswith("/api/faturas/") and path.endswith("/pagar"):
+                partes = path.strip("/").split("/")
+                fatura_id = int(partes[2])
+                paga = fatura_use_case.confirmar_pagamento_em_lote(fatura_id)
+                if paga:
+                    self._responder_json({"sucesso": True, "dados": paga})
+                else:
+                    self._responder_json({"sucesso": False, "erro": "Fatura não encontrada"}, status=404)
+                return
+
+            elif path == "/api/config/empresa":
+                cfg = fatura_use_case.salvar_config_empresa(body)
+                self._responder_json({"sucesso": True, "dados": cfg})
                 return
 
             self.send_error(404, "Rota PUT não encontrada")
@@ -222,6 +307,7 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Rota DELETE não encontrada")
         except Exception as e:
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
+
 
 def iniciar_servidor(porta: int = 8080) -> HTTPServer:
     """Inicia o servidor HTTP local."""

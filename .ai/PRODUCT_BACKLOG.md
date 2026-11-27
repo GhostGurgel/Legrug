@@ -81,17 +81,18 @@
 
 ## EPIC-03: Faturamento, Fechamento Mensal e Baixa em Lote
 
-### US-03.1: Fechamento Individual de Cobrança (Cliente Avulso)
+### US-03.1: Fechamento Individual de Cobrança (Cliente Avulso) [CONCLUÍDO - Sprint 3]
 * **Como** operador da torrefação,
 * **Quero** emitir a nota de cobrança de um serviço avulso e registrar o pagamento individual,
 * **Para** entregar o café torrado e dar baixa no valor recebido.
 * **Critérios de Aceite:**
   * Permite abrir o visualizador da nota com os dados do serviço.
   * Ao confirmar pagamento, o status do serviço muda para `Pago` e o horário de pagamento é registrado.
+* **Status:** Concluído (Botão `📄 Nota` em 1 clique por linha na aba Ordens de Serviço + registro de `pago_em`)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-02.2
 
-### US-03.2: Fechamento Consolidado Mensal com Baixa em Lote (Grandes Clientes)
+### US-03.2: Fechamento Consolidado Mensal com Baixa em Lote (Grandes Clientes) [CONCLUÍDO - Sprint 3]
 * **Como** administrador da torrefação,
 * **Quero** selecionar todos os serviços com status `Feito` de um grande cliente em um determinado mês, gerar uma fatura consolidada e marcar todos como `Pago` de uma vez,
 * **Para** eliminar o processo manual de calcular e somar faturas no final do mês.
@@ -101,6 +102,7 @@
   * Exibição do resumo somatório: Total de Kg verdes, Total Bruto, Total Descontos e Total Líquido a Pagar.
   * Botão de "Gerar Nota Consolidada" que abre a nota personalizada em PDF.
   * Ação "Confirmar Pagamento em Lote" que altera atomicamente o status de todas as OSs selecionadas para `Pago`.
+* **Status:** Concluído (Aba Faturamento & Notas com seleção múltipla, transação atômica SQLite e histórico de faturas)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-02.2, US-03.1
 
@@ -108,24 +110,26 @@
 
 ## EPIC-04: Motor de Nota de Cobrança Personalizada (HTML/CSS/JS -> PDF)
 
-### US-04.1: Renderização de Nota com Template HTML/CSS/JS Customizável
+### US-04.1: Renderização de Nota com Template HTML/CSS/JS Customizável [CONCLUÍDO - Sprint 3]
 * **Como** administrador da torrefação,
 * **Quero** que a nota de cobrança seja gerada a partir de um template HTML/CSS/JS que possa conter a marca da torrefação, dados de contato e dados de pagamento (Pix),
 * **Para** ter uma apresentação de serviço profissional e personalizada.
 * **Critérios de Aceite:**
-  * Os arquivos de template (`nota.html`, `estilo.css`) residem em pasta acessível na aplicação.
+  * Os arquivos de template (`nota_servico.html`, `nota_servico.css`, `nota_servico.js`) residem em pasta acessível na aplicação (`src/presentation/print_templates/`).
   * O sistema injeta os dados da cobrança (Nome do Cliente, Número/Data da Nota, Tabela de Serviços discriminando data, tipo, kg, valor unitário, total, e chave PIX).
   * Fallback seguro: se o template externo for corrompido, o sistema carrega o layout padrão sem quebrar.
+* **Status:** Concluído (Template com identidade oficial Grão a Dois Hunters + modal de configuração PIX + fallback validado)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-03.1, US-03.2
 
-### US-04.2: Exportação Direta para Arquivo PDF
+### US-04.2: Exportação Direta para Arquivo PDF [CONCLUÍDO - Sprint 3]
 * **Como** operador,
 * **Quero** exportar a nota gerada para PDF com 1 clique (para envio via WhatsApp ou impressão),
 * **Para** compartilhar o documento finalizado com o cliente.
 * **Critérios de Aceite:**
   * O PDF é gerado no formato A4 com margens corretas e fidelidade visual ao template web.
-  * Opções de "Abrir PDF", "Copiar para Área de Transferência" ou "Salvar em Pasta".
+  * Opções de exportar/salvar PDF e copiar chave PIX em 1 clique.
+* **Status:** Concluído (`@page { size: A4 }` + `@media print` com preservação de cores exatas e barra de exportação)
 * **Prioridade:** Must Have (P1)
 * **Dependência:** US-04.1
 

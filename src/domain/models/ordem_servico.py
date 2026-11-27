@@ -42,8 +42,8 @@ class OrdemServico:
 
     @property
     def valor_bruto(self) -> Decimal:
-        return self.peso_kg_verde * self.preco_unitario_congelado
+        return (self.peso_kg_verde * self.preco_unitario_congelado).quantize(Decimal("0.01"))
 
     @property
     def valor_total(self) -> Decimal:
-        return max(Decimal("0.00"), self.valor_bruto - self.desconto)
+        return max(Decimal("0.00"), self.valor_bruto - self.desconto).quantize(Decimal("0.01"))

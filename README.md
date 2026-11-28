@@ -1,14 +1,14 @@
-# Legrug — Sistema de Gestão de Torrefação (v2.0 — Fase 1)
+# Legrug — Sistema de Gestão de Torrefação (v1.1.0)
 
 Sistema desktop offline (Windows nativo via `pywebview`) para administração operacional de torrefações de café, substituindo cadernos físicos e planilhas manuais por um fluxo completo, auditável e preparado para evolução multi-tenant:
 
-* **📋 Quadro Operacional Mensal Colorido:** Lançamento de café verde com autocomplete de cliente, cálculo em tempo real, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
-* **👥 Gestão de Clientes & 💲 Tabela de Preços:** Cadastro de clientes avulsos e mensalistas, além de serviços parametrizáveis por kg de café verde.
-* **💰 Faturamento em Lote & Nota Personalizada (HTML/CSS/JS ➔ PDF):** Fechamento consolidado mensal com baixa atômica em lote, menu contextual (`⋮`) e nota A4 estilizada com chave PIX editável e fallback seguro.
+* **📋 Quadro Operacional Mensal Colorido:** Lançamento de café verde com autocomplete e **cadastro rápido de cliente**, ordenação por **Data, Cliente, Serviço e Status**, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
+* **👥 Gestão de Clientes & 💲 Tabela de Preços:** Cadastro de clientes avulsos e mensalistas, serviços parametrizáveis por kg de café verde com desativação segura (preservando histórico) e reativação automática.
+* **🎨 Perfil & Logo Editáveis:** Clique na logo da barra lateral para personalizar imagem da logo (PNG/JPG/WEBP), dados cadastrais e chave PIX — aplicados automaticamente na interface e nas Notas PDF.
+* **💰 Faturamento em Lote, Rendimento na Nota & PDF:** Pesquisa de cliente com autocomplete, cálculo opcional de **quebra/rendimento pós-torra** após serviço `FEITO` exibido na descrição do item na nota A4, e baixa atômica em lote.
 * **📊 Relatórios Gerenciais + Excel (CSV):** Faturamento bruto mês a mês, ranking de clientes, distribuição por tipo de serviço e exportação CSV UTF-8 compatível com Excel.
-* **🔥 Rendimento de Torra (Quebra %):** Módulo desacoplado para apuração de perda de peso pós-torra sem interferir na cobrança.
-* **🛡️ Integridade Contábil (Zero `DELETE`) & Auditoria (`audit_log`):** Cancelamentos operacionais de OS, faturas e rendimentos são executados como **estorno imutável** com justificativa e trilha de auditoria consultável.
-* **💾 Backup Automático Diário & Restauração Segura:** Snapshot automático diário (`auto_backup_YYYYMMDD.db`, retenção de 30 dias) na abertura do app via `VACUUM INTO`, além de backup/restauração manual em 1 clique com cópia preventiva automática.
+* **🛡️ Integridade Contábil (Zero `DELETE`) & Auditoria (`audit_log`):** Cancelamentos operacionais de OS, faturas e serviços são executados como **estorno/desativação imutável** com trilha de auditoria consultável.
+* **💾 Backup Automático Diário & Auto-Updater (GitHub Releases):** Snapshot automático diário (`auto_backup_YYYYMMDD.db`, retenção de 30 dias) via `VACUUM INTO`, restauração com cópia preventiva e **atualização em 1 clique** via GitHub Releases (100% offline-safe).
 * **🏢 Fundação Multi-Tenant (`empresa_id`):** Schema migrado com tabela `empresas` e coluna `empresa_id` para suportar evolução comercial SaaS sem reescrita do domínio.
 
 ---
@@ -38,9 +38,10 @@ Legrug/
 │   ├── application/           # Camada de Aplicação (Casos de Uso e DTOs)
 │   │   ├── use_cases/         # Orquestração das regras de negócio
 │   │   └── dtos/              # Objetos de transferência de dados
-│   ├── infrastructure/        # Camada de Infraestrutura (SQLite, Backup, Exportação PDF)
+│   ├── infrastructure/        # Camada de Infraestrutura (SQLite, Backup, Updater, Exportação PDF)
 │   │   ├── database/          # Conexão WAL, migrações v2, audit_log e BackupService
 │   │   ├── repositories/      # Implementações concretas dos repositórios SQLite
+│   │   ├── updater/           # Auto-Updater offline-safe via GitHub Releases
 │   │   └── pdf/               # Motor de conversão HTML para PDF
 │   └── presentation/          # Camada de Apresentação Desktop (HTML/CSS/JS + ThreadingHTTPServer)
 │       ├── app.py             # Ponto de entrada desktop (pywebview / fallback browser)

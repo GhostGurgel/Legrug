@@ -51,7 +51,7 @@
             <div id="sidebar-update-pill" style="display: none; margin-bottom: 8px; padding: 6px 8px; border-radius: 6px; background: var(--accent-ochre); color: var(--ink-black); font-weight: 800; font-size: 11px; cursor: pointer;" onclick="irParaAtualizacao()">
                 ⬆️ Nova versão disponível!
             </div>
-            <strong>Legrug v1.1.0</strong><br>
+            <strong>Legrug v1.2.1</strong><br>
             Grão a Dois Hunters • Offline
         </div>
     </aside>
@@ -66,6 +66,8 @@
                     <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Controle de entrada de café verde, acompanhamento por cores e status.</p>
                 </div>
                 <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="exportarCsvSetor('ordens')">⬇️ Exportar CSV</button>
+                    <button class="btn btn-secondary" onclick="abrirSeletorImportarCsv('ordens')">⬆️ Importar CSV</button>
                     <button class="btn btn-primary" onclick="abrirModalNovaOrdem()">+ Nova Entrada de Café</button>
                 </div>
             </header>
@@ -100,7 +102,12 @@
                 <!-- Tabela com Coloração Semântica por Status -->
                 <div class="card">
                     <div class="card-header">
-                        <div class="card-title" id="tabela-ordens-titulo">Serviços do Mês</div>
+                        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <div class="card-title" id="tabela-ordens-titulo">Serviços do Mês</div>
+                            <button type="button" id="btn-excluir-lote-ordens" class="btn btn-danger" style="display: none; padding: 6px 12px; font-size: 12px;" onclick="excluirOrdensSelecionadas()">
+                                🗑️ Excluir Selecionados (<span id="ordens-sel-count">0</span>)
+                            </button>
+                        </div>
                         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                             <select id="filtro-ordem" class="form-select" style="width: 185px;" onchange="alterarOrdenacaoSelect()" title="Ordenar serviços">
                                 <option value="data_desc">Data (Mais recente)</option>
@@ -126,6 +133,9 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
+                                    <th style="width: 38px; text-align: center;">
+                                        <input type="checkbox" id="ordens-check-all" title="Selecionar todos visíveis" onchange="selecionarTodasOrdens(this.checked)">
+                                    </th>
                                     <th class="sortable-th" style="width: 115px;" onclick="ordenarOrdensPor('data')">Data <span class="sort-indicator active" id="sort-ind-data">▼</span></th>
                                     <th class="sortable-th" onclick="ordenarOrdensPor('cliente')">Nome do Cliente <span class="sort-indicator" id="sort-ind-cliente">⇅</span></th>
                                     <th class="sortable-th" onclick="ordenarOrdensPor('servico')">Serviço <span class="sort-indicator" id="sort-ind-servico">⇅</span></th>
@@ -221,8 +231,8 @@
                                 <strong id="fat-resumo-kg" style="font-size: 16px;">0,00 kg</strong>
                             </div>
                             <div>
-                                <label class="calc-preview-label" for="fat-desconto-extra">Desconto Extra (R$)</label>
-                                <input type="text" id="fat-desconto-extra" class="form-input" style="width: 110px; padding: 5px 8px;" value="0,00" oninput="recalcularResumoFatura()">
+                                <label class="calc-preview-label" for="fat-desconto-extra">Desconto Extra (%)</label>
+                                <input type="text" id="fat-desconto-extra" class="form-input" style="width: 110px; padding: 5px 8px;" value="0" placeholder="Ex.: 5" oninput="recalcularResumoFatura()">
                             </div>
                             <div>
                                 <label class="calc-preview-label" for="fat-obs">Obs. da Nota</label>
@@ -278,6 +288,8 @@
                     <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Cadastre clientes avulsos e grandes produtores mensalistas.</p>
                 </div>
                 <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="exportarCsvSetor('clientes')">⬇️ Exportar CSV</button>
+                    <button class="btn btn-secondary" onclick="abrirSeletorImportarCsv('clientes')">⬆️ Importar CSV</button>
                     <button class="btn btn-primary" onclick="abrirModalCliente()">+ Novo Cliente</button>
                 </div>
             </header>
@@ -318,6 +330,8 @@
                     <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Valores cobrados por quilograma (kg) de café verde de entrada.</p>
                 </div>
                 <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="exportarCsvSetor('servicos')">⬇️ Exportar CSV</button>
+                    <button class="btn btn-secondary" onclick="abrirSeletorImportarCsv('servicos')">⬆️ Importar CSV</button>
                     <button class="btn btn-primary" onclick="abrirModalServico()">+ Novo Serviço</button>
                 </div>
             </header>
@@ -553,7 +567,7 @@
                     <div class="card-header">
                         <div>
                             <div class="card-title">Atualizações do Sistema (GitHub Releases)</div>
-                            <p id="update-status-texto" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Versão instalada: <strong>v1.1.0</strong>. Quando houver internet, você pode atualizar em 1 clique com backup preventivo automático.</p>
+                            <p id="update-status-texto" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Versão instalada: <strong>v1.2.1</strong>. Quando houver internet, você pode atualizar em 1 clique com backup preventivo automático.</p>
                         </div>
                         <div style="display: flex; gap: 10px;">
                             <button class="btn btn-secondary" id="btn-check-update" onclick="verificarAtualizacoesManual()">🔍 Verificar Atualizações</button>
@@ -561,6 +575,42 @@
                         </div>
                     </div>
                     <div id="update-notas-box" style="display: none; padding: 10px 14px; background: var(--accent-ochre-soft); border: 1px solid var(--accent-ochre); border-radius: 6px; font-size: 12.5px; white-space: pre-wrap;"></div>
+                </div>
+
+                <!-- Card de Exportação e Importação CSV (Migração entre Torrefações) -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Importação & Exportação CSV (Migração entre Torrefações)</div>
+                            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Exporte ou importe planilhas CSV de Clientes, Tabela de Preços e Ordens de Serviço (aceita delimitador <code>;</code> ou <code>,</code> e cria backup preventivo antes de importar).</p>
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                        <div style="padding: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-kraft); border-radius: 6px;">
+                            <div style="font-weight: 800; font-size: 13px; margin-bottom: 6px;">👥 Clientes</div>
+                            <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;">Colunas: <code>nome;tipo;telefone;email;observacoes;ativo</code></div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 12px;" onclick="exportarCsvSetor('clientes')">⬇️ Exportar</button>
+                                <button class="btn btn-primary" style="padding: 6px 10px; font-size: 12px;" onclick="abrirSeletorImportarCsv('clientes')">⬆️ Importar</button>
+                            </div>
+                        </div>
+                        <div style="padding: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-kraft); border-radius: 6px;">
+                            <div style="font-weight: 800; font-size: 13px; margin-bottom: 6px;">💲 Tabela de Preços</div>
+                            <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;">Colunas: <code>nome;preco_kg_verde;descricao;ativo</code></div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 12px;" onclick="exportarCsvSetor('servicos')">⬇️ Exportar</button>
+                                <button class="btn btn-primary" style="padding: 6px 10px; font-size: 12px;" onclick="abrirSeletorImportarCsv('servicos')">⬆️ Importar</button>
+                            </div>
+                        </div>
+                        <div style="padding: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-kraft); border-radius: 6px;">
+                            <div style="font-weight: 800; font-size: 13px; margin-bottom: 6px;">📋 Ordens de Serviço</div>
+                            <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;">Colunas: <code>data_entrada;cliente_nome;servico_nome;peso_kg_verde;...</code></div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 12px;" onclick="exportarCsvSetor('ordens')">⬇️ Exportar</button>
+                                <button class="btn btn-primary" style="padding: 6px 10px; font-size: 12px;" onclick="abrirSeletorImportarCsv('ordens')">⬆️ Importar</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="card">
@@ -609,14 +659,15 @@
         </section>
     </main>
 
-    <!-- Modal Nova Entrada de Café (Ordem de Serviço) -->
+    <!-- Modal Nova / Editar Entrada de Café (Ordem de Serviço) -->
     <div id="modal-ordem" class="modal-overlay">
         <div class="modal-card">
             <div class="modal-header">
-                <h3 class="modal-title">Nova Entrada de Café</h3>
+                <h3 id="modal-ordem-title" class="modal-title">Nova Entrada de Café</h3>
                 <button class="close-btn" onclick="fecharModal('modal-ordem')">&times;</button>
             </div>
             <form id="ordem-form">
+                <input type="hidden" id="ordem-id">
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Data de Entrada *</label>
@@ -645,8 +696,8 @@
                         <input type="text" id="ordem-peso" class="form-input" required placeholder="Ex.: 60 ou 59.5" oninput="recalcularPreviaOS()">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Desconto (R$)</label>
-                        <input type="text" id="ordem-desconto" class="form-input" placeholder="Ex.: 0.00" oninput="recalcularPreviaOS()">
+                        <label class="form-label">Desconto (%)</label>
+                        <input type="text" id="ordem-desconto" class="form-input" placeholder="Ex.: 0 ou 10" oninput="recalcularPreviaOS()">
                     </div>
                 </div>
 
@@ -666,7 +717,7 @@
 
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-ordem')">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Registrar Entrada</button>
+                    <button type="submit" id="ordem-submit-btn" class="btn btn-primary">Registrar Entrada</button>
                 </div>
             </form>
         </div>
@@ -809,6 +860,9 @@
             </form>
         </div>
     </div>
+
+    <!-- Input oculto reutilizável para importação CSV -->
+    <input type="file" id="csv-import-file-input" accept=".csv,text/csv" style="display: none;" onchange="processarImportacaoCsv(event)">
 
     <!-- Portal Flutuante do Menu de 3 Pontinhos (⋮) -->
     <div id="kebab-menu-portal" class="kebab-menu-portal"></div>

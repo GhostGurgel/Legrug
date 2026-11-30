@@ -1,4 +1,4 @@
-# Legrug — Sistema de Gestão de Torrefação (v1.1.0)
+# Legrug — Sistema de Gestão de Torrefação (v1.2.1)
 
 Sistema desktop offline (Windows nativo via `pywebview`) para administração operacional de torrefações de café, substituindo cadernos físicos e planilhas manuais por um fluxo completo, auditável e preparado para evolução multi-tenant:
 
@@ -77,7 +77,7 @@ O sistema aloca automaticamente uma **porta local livre exclusiva** em `http://1
 ### 2.1. Como Gerar/Recompilar o `legrug.exe` (Janela Nativa Windows)
 ```powershell
 pip install pywebview pyinstaller
-python -m PyInstaller --noconfirm --onefile --windowed --name legrug --add-data "src/presentation/templates;src/presentation/templates" --add-data "src/presentation/static;src/presentation/static" --add-data "src/presentation/print_templates;src/presentation/print_templates" legrug_launcher.py
+python -m PyInstaller --noconfirm --onefile --windowed --name legrug --icon "src/presentation/static/img/legrug.ico" --add-data "src/presentation/templates;src/presentation/templates" --add-data "src/presentation/static;src/presentation/static" --add-data "src/presentation/print_templates;src/presentation/print_templates" legrug_launcher.py
 Copy-Item dist\legrug.exe .\legrug.exe -Force
 ```
 

@@ -10,12 +10,16 @@ from typing import Any, Dict
 
 from src.application.dtos.cliente_dto import AtualizarClienteDTO, CriarClienteDTO
 from src.application.dtos.fatura_dto import GerarFaturaDTO
-from src.application.dtos.ordem_servico_dto import CriarOrdemServicoDTO
+from src.application.dtos.ordem_servico_dto import (
+    AtualizarOrdemServicoDTO,
+    CriarOrdemServicoDTO,
+)
 from src.application.dtos.tipo_servico_dto import (
     AtualizarTipoServicoDTO,
     CriarTipoServicoDTO,
 )
 from src.application.use_cases.cliente_use_cases import GerenciarClientesUseCase
+from src.application.use_cases.csv_sync_use_cases import CsvSyncUseCase
 from src.application.use_cases.fatura_use_cases import GerenciarFaturamentoUseCase
 from src.application.use_cases.ordem_servico_use_cases import (
     GerenciarOrdensServicoUseCase,
@@ -60,6 +64,7 @@ ordem_use_case = GerenciarOrdensServicoUseCase(ordem_repo, cliente_repo, tipo_se
 fatura_use_case = GerenciarFaturamentoUseCase(fatura_repo, ordem_repo, cliente_repo)
 relatorio_use_case = GerarRelatoriosUseCase(relatorio_repo)
 rendimento_use_case = GerenciarRendimentoUseCase(rendimento_repo)
+csv_sync_use_case = CsvSyncUseCase(cliente_repo, tipo_servico_repo, ordem_repo)
 backup_service = BackupService()
 nota_renderer = NotaCobrancaRenderer(PRINT_TEMPLATES_DIR)
 updater_service = GitHubUpdaterService()
@@ -225,6 +230,20 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             nome = f"relatorio_torrefacao_{ano or 'geral'}.csv"
             self._responder_download(csv_str.encode("utf-8"), nome, "text/csv; charset=utf-8")
             return
+        elif path == "/api/csv/exportar/clientes":
+            csv_str = csv_sync_use_case.exportar_clientes_csv()
+            self._responder_download(csv_str.encode("utf-8"), "clientes_legrug.csv", "text/csv; charset=utf-8")
+            return
+        elif path == "/api/csv/exportar/servicos":
+            csv_str = csv_sync_use_case.exportar_servicos_csv()
+            self._responder_download(csv_str.encode("utf-8"), "tabela_precos_legrug.csv", "text/csv; charset=utf-8")
+            return
+        elif path == "/api/csv/exportar/ordens":
+            mes = int(query["mes"][0]) if "mes" in query and query["mes"][0] else None
+            ano = int(query["ano"][0]) if "ano" in query and query["ano"][0] else None
+            csv_str = csv_sync_use_case.exportar_ordens_csv(mes=mes, ano=ano)
+            self._responder_download(csv_str.encode("utf-8"), "ordens_servico_legrug.csv", "text/csv; charset=utf-8")
+            return
         elif path == "/api/rendimentos":
             cliente_id = int(query["cliente_id"][0]) if "cliente_id" in query and query["cliente_id"][0] else None
             dados = rendimento_use_case.listar(cliente_id=cliente_id)
@@ -293,6 +312,12 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             elif path == "/api/ordens":
                 peso_str = str(body.get("peso_kg_verde", "0")).replace(",", ".")
                 desc_str = str(body.get("desconto", "0")).replace(",", ".")
+                pct_raw = body.get("desconto_percentual")
+                pct_val = (
+                    Decimal(str(pct_raw).strip().replace(",", "."))
+                    if pct_raw is not None and str(pct_raw).strip() != ""
+                    else None
+                )
                 pt_raw = body.get("peso_torrado_kg")
                 pt_val = (
                     Decimal(str(pt_raw).strip().replace(",", "."))
@@ -307,9 +332,17 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                     desconto=Decimal(desc_str),
                     observacoes=body.get("observacoes"),
                     peso_torrado_kg=pt_val,
+                    desconto_percentual=pct_val,
                 )
                 criado_o = ordem_use_case.criar(dto_o)
                 self._responder_json({"sucesso": True, "dados": criado_o.__dict__}, status=201)
+                return
+
+            elif path == "/api/ordens/estornar-lote":
+                ids = [int(x) for x in body.get("ordem_ids", [])]
+                motivo = str(body.get("motivo") or "Estorno em lote").strip()
+                qtd = ordem_use_case.excluir_em_lote(ids, motivo=motivo)
+                self._responder_json({"sucesso": True, "dados": {"estornadas": qtd}})
                 return
 
             elif path == "/api/faturas":
@@ -390,6 +423,22 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 self._responder_json({"sucesso": True, "dados": res_upd})
                 return
 
+            elif path in ("/api/csv/importar/clientes", "/api/csv/importar/servicos", "/api/csv/importar/ordens"):
+                conteudo_csv = str(body.get("conteudo_csv", ""))
+                if not conteudo_csv.strip():
+                    raise ValueError("Conteúdo CSV vazio.")
+                # Backup preventivo automático antes de qualquer importação em lote
+                bkp_prev = backup_service.criar_backup(prefixo="pre_import_csv")
+                if path.endswith("/clientes"):
+                    res_imp = csv_sync_use_case.importar_clientes_csv(conteudo_csv)
+                elif path.endswith("/servicos"):
+                    res_imp = csv_sync_use_case.importar_servicos_csv(conteudo_csv)
+                else:
+                    res_imp = csv_sync_use_case.importar_ordens_csv(conteudo_csv)
+                res_imp["backup_preventivo"] = bkp_prev["arquivo"]
+                self._responder_json({"sucesso": True, "dados": res_imp})
+                return
+
             self.send_error(404, "Rota POST não encontrada")
         except Exception as e:
             self._responder_json({"sucesso": False, "erro": str(e)}, status=400)
@@ -450,6 +499,33 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 atualizada_r = ordem_use_case.atualizar_rendimento(ordem_id, pt_val)
                 if atualizada_r:
                     self._responder_json({"sucesso": True, "dados": atualizada_r.__dict__})
+                else:
+                    self._responder_json({"sucesso": False, "erro": "Ordem não encontrada"}, status=404)
+                return
+
+            elif path.startswith("/api/ordens/"):
+                ordem_id = int(path.strip("/").split("/")[-1])
+                peso_str = str(body.get("peso_kg_verde", "0")).replace(",", ".")
+                desc_str = str(body.get("desconto", "0")).replace(",", ".")
+                pct_raw = body.get("desconto_percentual")
+                pct_val = (
+                    Decimal(str(pct_raw).strip().replace(",", "."))
+                    if pct_raw is not None and str(pct_raw).strip() != ""
+                    else None
+                )
+                dto_upd = AtualizarOrdemServicoDTO(
+                    id=ordem_id,
+                    cliente_id=int(body["cliente_id"]),
+                    tipo_servico_id=int(body["tipo_servico_id"]),
+                    peso_kg_verde=Decimal(peso_str),
+                    data_entrada=body.get("data_entrada", ""),
+                    desconto=Decimal(desc_str),
+                    observacoes=body.get("observacoes"),
+                    desconto_percentual=pct_val,
+                )
+                atualizada_o = ordem_use_case.atualizar(dto_upd)
+                if atualizada_o:
+                    self._responder_json({"sucesso": True, "dados": atualizada_o.__dict__})
                 else:
                     self._responder_json({"sucesso": False, "erro": "Ordem não encontrada"}, status=404)
                 return

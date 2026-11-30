@@ -115,7 +115,8 @@ function renderizarOrdens(lista) {
     tbody.innerHTML = '';
 
     if (lista.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 32px;">Nenhum serviço registrado neste mês. Clique em "+ Nova Entrada de Café" para adicionar.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: var(--text-secondary); padding: 32px;">Nenhum serviço registrado neste mês. Clique em "+ Nova Entrada de Café" para adicionar.</td></tr>`;
+        atualizarBarraLoteOrdens();
         return;
     }
 
@@ -130,6 +131,9 @@ function renderizarOrdens(lista) {
             : '';
 
         tr.innerHTML = `
+            <td style="text-align: center;">
+                <input type="checkbox" class="ordem-check-item" data-id="${o.id}" onchange="atualizarBarraLoteOrdens()">
+            </td>
             <td><strong>${o.data_entrada_formatada}</strong></td>
             <td><strong>${escapeHtml(o.cliente_nome)}</strong></td>
             <td>${escapeHtml(o.servico_nome)}${rendInfo}</td>
@@ -147,6 +151,53 @@ function renderizarOrdens(lista) {
         `;
         tbody.appendChild(tr);
     });
+    const checkAll = document.getElementById('ordens-check-all');
+    if (checkAll) checkAll.checked = false;
+    atualizarBarraLoteOrdens();
+}
+
+function selecionarTodasOrdens(marcar) {
+    document.querySelectorAll('.ordem-check-item').forEach(cb => { cb.checked = marcar; });
+    atualizarBarraLoteOrdens();
+}
+
+function atualizarBarraLoteOrdens() {
+    const selecionados = document.querySelectorAll('.ordem-check-item:checked').length;
+    const btn = document.getElementById('btn-excluir-lote-ordens');
+    const countEl = document.getElementById('ordens-sel-count');
+    if (countEl) countEl.textContent = String(selecionados);
+    if (btn) btn.style.display = selecionados > 0 ? 'inline-flex' : 'none';
+}
+
+async function excluirOrdensSelecionadas() {
+    const ids = [];
+    document.querySelectorAll('.ordem-check-item:checked').forEach(cb => {
+        ids.push(parseInt(cb.getAttribute('data-id')));
+    });
+    if (ids.length === 0) return;
+
+    const motivo = prompt(
+        `Confirma o estorno de ${ids.length} serviço(s) selecionado(s)?\n(O histórico será preservado na auditoria)\n\nMotivo:`,
+        'Estorno em lote'
+    );
+    if (motivo === null) return;
+
+    try {
+        const res = await fetch('/api/ordens/estornar-lote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ordem_ids: ids, motivo: motivo.trim() || 'Estorno em lote' })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`${data.dados.estornadas} serviço(s) estornado(s) com sucesso!`);
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao estornar serviços selecionados.');
+        }
+    } catch (e) {
+        alert('Falha ao estornar serviços em lote.');
+    }
 }
 
 function filtrarOrdens() {
@@ -287,10 +338,29 @@ async function excluirOrdem(ordemId) {
     }
 }
 
-// Modal Nova Entrada
+// Modal Nova / Editar Entrada
+function _preencherSelectServicosModal(servicoSelecionadoId = null, precoCongeladoAtual = null) {
+    const selServico = document.getElementById('ordem-servico');
+    selServico.innerHTML = '<option value="">Selecione o Serviço...</option>';
+    let encontrou = false;
+    state.servicos.forEach(s => {
+        const isAtual = servicoSelecionadoId !== null && String(s.id) === String(servicoSelecionadoId);
+        if (isAtual) encontrou = true;
+        const precoOpt = (isAtual && precoCongeladoAtual !== null) ? precoCongeladoAtual : s.preco_kg_verde;
+        selServico.innerHTML += `<option value="${s.id}" data-preco="${precoOpt}">${escapeHtml(s.nome)} — R$ ${parseFloat(precoOpt).toLocaleString('pt-BR', {minimumFractionDigits: 2})}/kg</option>`;
+    });
+    if (servicoSelecionadoId !== null && !encontrou && precoCongeladoAtual !== null) {
+        selServico.innerHTML += `<option value="${servicoSelecionadoId}" data-preco="${precoCongeladoAtual}">Serviço da OS — R$ ${parseFloat(precoCongeladoAtual).toLocaleString('pt-BR', {minimumFractionDigits: 2})}/kg</option>`;
+    }
+    if (servicoSelecionadoId !== null) selServico.value = String(servicoSelecionadoId);
+}
+
 function abrirModalNovaOrdem() {
     const form = document.getElementById('ordem-form');
     form.reset();
+    document.getElementById('ordem-id').value = '';
+    document.getElementById('modal-ordem-title').innerText = 'Nova Entrada de Café';
+    document.getElementById('ordem-submit-btn').innerText = 'Registrar Entrada';
     document.getElementById('ordem-data').value = new Date().toISOString().split('T')[0];
 
     // Limpar busca inteligente de cliente
@@ -300,16 +370,37 @@ function abrirModalNovaOrdem() {
     if (hiddenCli) hiddenCli.value = '';
     fecharSugestoesCliente();
 
-    // Preencher select de serviços
-    const selServico = document.getElementById('ordem-servico');
-    selServico.innerHTML = '<option value="">Selecione o Serviço...</option>';
-    state.servicos.forEach(s => {
-        selServico.innerHTML += `<option value="${s.id}" data-preco="${s.preco_kg_verde}">${escapeHtml(s.nome)} — ${s.preco_formatado}/kg</option>`;
-    });
-
+    _preencherSelectServicosModal();
     recalcularPreviaOS();
     document.getElementById('modal-ordem').style.display = 'flex';
     setTimeout(() => buscaCli?.focus(), 60);
+}
+
+function editarOrdem(ordemId) {
+    const o = state.ordens.find(item => item.id === ordemId);
+    if (!o) return;
+    const form = document.getElementById('ordem-form');
+    form.reset();
+
+    document.getElementById('ordem-id').value = o.id;
+    document.getElementById('modal-ordem-title').innerText = `Editar Ordem #${o.id}`;
+    document.getElementById('ordem-submit-btn').innerText = 'Salvar Alterações';
+    document.getElementById('ordem-data').value = o.data_entrada;
+    document.getElementById('ordem-cliente').value = o.cliente_id;
+    document.getElementById('ordem-cliente-busca').value = o.cliente_nome;
+    fecharSugestoesCliente();
+
+    _preencherSelectServicosModal(o.tipo_servico_id, o.preco_unitario);
+    document.getElementById('ordem-peso').value = String(o.peso_kg_verde).replace('.', ',');
+
+    const bruto = parseFloat(o.valor_bruto) || 0;
+    const descReais = parseFloat(o.desconto) || 0;
+    const descPct = bruto > 0 && descReais > 0 ? ((descReais / bruto) * 100) : 0;
+    document.getElementById('ordem-desconto').value = descPct > 0 ? descPct.toFixed(2).replace('.', ',') : '';
+    document.getElementById('ordem-obs').value = o.observacoes || '';
+
+    recalcularPreviaOS();
+    document.getElementById('modal-ordem').style.display = 'flex';
 }
 
 function recalcularPreviaOS() {
@@ -320,14 +411,18 @@ function recalcularPreviaOS() {
     const pesoInput = document.getElementById('ordem-peso').value.replace(',', '.');
     const peso = parseFloat(pesoInput) || 0;
 
-    const descInput = document.getElementById('ordem-desconto').value.replace(',', '.');
-    const desconto = parseFloat(descInput) || 0;
+    const descPctInput = document.getElementById('ordem-desconto').value.replace(',', '.');
+    const descPct = Math.min(100, Math.max(0, parseFloat(descPctInput) || 0));
 
     const bruto = peso * precoUnitario;
-    const total = Math.max(0, bruto - desconto);
+    const descontoValor = bruto * (descPct / 100);
+    const total = Math.max(0, bruto - descontoValor);
 
     if (precoUnitario > 0 && peso > 0) {
-        document.getElementById('calc-preview-detalhe').innerText = `${peso.toLocaleString('pt-BR', {minimumFractionDigits: 2})} kg × R$ ${precoUnitario.toLocaleString('pt-BR', {minimumFractionDigits: 2})}/kg ${desconto > 0 ? '(- R$ ' + desconto.toLocaleString('pt-BR', {minimumFractionDigits: 2}) + ')' : ''}`;
+        const descInfo = descPct > 0
+            ? `(- ${descPct.toLocaleString('pt-BR', {maximumFractionDigits: 2})}% = R$ ${descontoValor.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})})`
+            : '';
+        document.getElementById('calc-preview-detalhe').innerText = `${peso.toLocaleString('pt-BR', {minimumFractionDigits: 2})} kg × R$ ${precoUnitario.toLocaleString('pt-BR', {minimumFractionDigits: 2})}/kg ${descInfo}`;
         document.getElementById('calc-preview-total').innerText = `R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
     } else {
         document.getElementById('calc-preview-detalhe').innerText = 'Selecione o serviço e informe os kg';
@@ -450,28 +545,33 @@ function initForms() {
                 return;
             }
         }
+        const ordemId = document.getElementById('ordem-id')?.value || '';
+        const descPctStr = (document.getElementById('ordem-desconto').value || '0').trim().replace(',', '.') || '0';
         const payload = {
             data_entrada: document.getElementById('ordem-data').value,
             cliente_id: clienteIdVal,
             tipo_servico_id: parseInt(document.getElementById('ordem-servico').value),
             peso_kg_verde: document.getElementById('ordem-peso').value.replace(',', '.'),
-            desconto: document.getElementById('ordem-desconto').value.replace(',', '.') || '0.00',
+            desconto_percentual: descPctStr,
             observacoes: document.getElementById('ordem-obs').value
         };
 
+        const url = ordemId ? `/api/ordens/${ordemId}` : '/api/ordens';
+        const method = ordemId ? 'PUT' : 'POST';
+
         try {
-            const res = await fetch('/api/ordens', {
-                method: 'POST',
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (data.sucesso) {
                 fecharModal('modal-ordem');
-                mostrarToast('Entrada de café registrada com sucesso!');
+                mostrarToast(ordemId ? 'Ordem de serviço atualizada com sucesso!' : 'Entrada de café registrada com sucesso!');
                 carregarOrdensDoMes();
             } else {
-                alert(data.erro || 'Erro ao registrar entrada');
+                alert(data.erro || 'Erro ao salvar ordem de serviço');
             }
         } catch (err) {
             alert('Falha na comunicação com o servidor local.');
@@ -1081,8 +1181,9 @@ function recalcularResumoFatura() {
         subtotal += parseFloat(cb.getAttribute('data-total')) || 0;
     });
 
-    const descInput = (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.');
-    const descontoExtra = parseFloat(descInput) || 0;
+    const descPctInput = (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.');
+    const descPct = Math.min(100, Math.max(0, parseFloat(descPctInput) || 0));
+    const descontoExtra = subtotal * (descPct / 100);
     const liquido = Math.max(0, subtotal - descontoExtra);
 
     const elQtd = document.getElementById('fat-resumo-qtd');
@@ -1132,11 +1233,19 @@ async function emitirFaturaSelecionada(marcarPago) {
         }
     }
 
+    let subtotalSelecionado = 0;
+    document.querySelectorAll('.fat-check-item:checked').forEach(cb => {
+        subtotalSelecionado += parseFloat(cb.getAttribute('data-total')) || 0;
+    });
+    const descPctRaw = (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.');
+    const descPctVal = Math.min(100, Math.max(0, parseFloat(descPctRaw) || 0));
+    const descontoExtraReais = (subtotalSelecionado * (descPctVal / 100)).toFixed(2);
+
     const mesVal = document.getElementById('fat-mes')?.value;
     const payload = {
         cliente_id: clienteId,
         ordem_ids: ordemIds,
-        desconto_extra: (document.getElementById('fat-desconto-extra')?.value || '0').replace(',', '.'),
+        desconto_extra: descontoExtraReais,
         referencia_mes: mesVal ? parseInt(mesVal) : null,
         referencia_ano: state.anoAtual,
         observacoes: document.getElementById('fat-obs')?.value || '',
@@ -1516,6 +1625,7 @@ function abrirMenuAcoes(event, itens) {
 
 function abrirMenuOrdem(event, ordemId, clienteId, statusAtual) {
     const itens = [
+        { icon: '✏️', label: 'Editar Serviço', onClick: () => editarOrdem(ordemId) },
         { icon: '📄', label: 'Emitir Nota Avulsa (PDF)', onClick: () => emitirNotaAvulsa(ordemId, clienteId) },
         { icon: '🔄', label: 'Avançar Status', onClick: () => ciclarStatus(ordemId, statusAtual) }
     ];
@@ -1995,5 +2105,70 @@ async function aplicarAtualizacaoAgora() {
     } catch (e) {
         alert('Falha durante o download da atualização.');
         if (btnApply) btnApply.disabled = false;
+    }
+}
+
+// ==================== EXPORTAÇÃO & IMPORTAÇÃO CSV (CLIENTES, SERVIÇOS, ORDENS) ====================
+
+let _csvImportSetor = null;
+
+function exportarCsvSetor(setor) {
+    if (!['clientes', 'servicos', 'ordens'].includes(setor)) return;
+    window.location.href = `/api/csv/exportar/${setor}`;
+}
+
+function abrirSeletorImportarCsv(setor) {
+    if (!['clientes', 'servicos', 'ordens'].includes(setor)) return;
+    _csvImportSetor = setor;
+    const input = document.getElementById('csv-import-file-input');
+    if (input) {
+        input.value = '';
+        input.click();
+    }
+}
+
+async function processarImportacaoCsv(event) {
+    const file = event.target.files?.[0];
+    const setor = _csvImportSetor;
+    if (!file || !setor) return;
+
+    try {
+        const buffer = await file.arrayBuffer();
+        let texto = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+        // Fallback para arquivos salvos em ANSI/Windows-1252 no Excel
+        if (texto.includes('\uFFFD')) {
+            texto = new TextDecoder('windows-1252').decode(buffer);
+        }
+
+        const res = await fetch(`/api/csv/importar/${setor}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conteudo_csv: texto })
+        });
+        const data = await res.json();
+        if (!data.sucesso) {
+            alert(data.erro || 'Erro ao importar arquivo CSV.');
+            return;
+        }
+
+        const d = data.dados;
+        const resumo = [
+            `Importação de ${setor.toUpperCase()} concluída!`,
+            `Backup preventivo: ${d.backup_preventivo}`,
+            `Linhas lidas: ${d.total_linhas}`,
+            `Criados: ${d.criados ?? 0}`,
+            d.atualizados !== undefined ? `Atualizados: ${d.atualizados}` : null,
+            d.clientes_criados ? `Clientes criados automaticamente: ${d.clientes_criados}` : null,
+            d.servicos_criados ? `Serviços criados automaticamente: ${d.servicos_criados}` : null,
+            d.erros && d.erros.length > 0 ? `\nAvisos/Erros (${d.erros.length}):\n- ${d.erros.slice(0, 5).join('\n- ')}` : null
+        ].filter(Boolean).join('\n');
+
+        alert(resumo);
+        carregarClientes();
+        carregarServicos();
+        carregarOrdensDoMes();
+        carregarBackups();
+    } catch (e) {
+        alert('Falha ao ler ou importar o arquivo CSV.');
     }
 }

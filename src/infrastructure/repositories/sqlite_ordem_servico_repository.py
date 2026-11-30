@@ -217,6 +217,33 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
                 return True
             return False
 
+    def excluir_em_lote(
+        self, ordem_ids: List[int], motivo: str = "Estorno em lote", empresa_id: int = 1
+    ) -> int:
+        """REGRA LEGRUG v2: Estorno atômico em lote (zero DELETE físico) com trilha de auditoria."""
+        ids_unicos = [int(i) for i in dict.fromkeys(ordem_ids) if int(i) > 0]
+        if not ids_unicos:
+            return 0
+        agora = datetime.now().isoformat()
+        estornadas = 0
+        with self.db_manager.session() as conn:
+            cursor = conn.cursor()
+            for oid in ids_unicos:
+                cursor.execute(
+                    """
+                    UPDATE ordens_servico
+                    SET estornado = 1, estornado_em = ?, motivo_estorno = ?, atualizado_em = ?
+                    WHERE id = ? AND empresa_id = ? AND estornado = 0
+                    """,
+                    (agora, motivo, agora, oid, empresa_id),
+                )
+                if cursor.rowcount > 0:
+                    self.db_manager.registrar_auditoria(
+                        conn, "ordem_servico", oid, "ESTORNO_LOTE", motivo=motivo, empresa_id=empresa_id
+                    )
+                    estornadas += 1
+        return estornadas
+
     @staticmethod
     def _mapear_linha(row: Any) -> OrdemServico:
         return OrdemServico(

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 # Versão semântica atual (SemVer) e repositório público para Auto-Updater
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.1"
 GITHUB_REPO = "GhostGurgel/Legrug"
 
 # Detecta se está rodando como executável empacotado (PyInstaller) ou via Python

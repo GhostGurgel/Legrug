@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 from src.application.dtos.ordem_servico_dto import (
+    AtualizarOrdemServicoDTO,
     CriarOrdemServicoDTO,
     OrdemServicoOutputDTO,
 )
@@ -36,14 +37,16 @@ class GerenciarOrdensServicoUseCase:
 
         # REGRA ARQUITETURAL INVIOLÁVEL: O preço é congelado no momento da entrada
         preco_congelado = servico.preco_kg_verde
+        peso_verde = Decimal(str(dto.peso_kg_verde))
+        desconto_valor = self._resolver_desconto(peso_verde, preco_congelado, dto.desconto, dto.desconto_percentual)
 
         ordem = OrdemServico(
             cliente_id=dto.cliente_id,
             tipo_servico_id=dto.tipo_servico_id,
-            peso_kg_verde=Decimal(str(dto.peso_kg_verde)),
+            peso_kg_verde=peso_verde,
             preco_unitario_congelado=preco_congelado,
             data_entrada=date.fromisoformat(dto.data_entrada),
-            desconto=Decimal(str(dto.desconto)),
+            desconto=desconto_valor,
             status=StatusServico.PARA_FAZER,
             observacoes=dto.observacoes.strip() if dto.observacoes else None,
             peso_torrado_kg=Decimal(str(dto.peso_torrado_kg)) if dto.peso_torrado_kg is not None else None,
@@ -53,6 +56,63 @@ class GerenciarOrdensServicoUseCase:
         return self._formatar_output(
             salvo, cliente_nome=cliente.nome, cliente_tipo=cliente.tipo.value, servico_nome=servico.nome
         )
+
+    def atualizar(self, dto: AtualizarOrdemServicoDTO) -> Optional[OrdemServicoOutputDTO]:
+        """Edita uma OS existente preservando o preço congelado se o tipo de serviço não mudar."""
+        existente = self.ordem_repo.buscar_por_id(dto.id)
+        if not existente:
+            return None
+
+        cliente = self.cliente_repo.buscar_por_id(dto.cliente_id)
+        if not cliente:
+            raise ValueError(f"Cliente com ID {dto.cliente_id} não encontrado.")
+
+        servico = self.servico_repo.buscar_por_id(dto.tipo_servico_id)
+        if not servico:
+            raise ValueError(f"Serviço com ID {dto.tipo_servico_id} não encontrado.")
+
+        # REGRA #2: Preserva preço congelado se o tipo de serviço continuar o mesmo
+        preco_unitario = (
+            existente.preco_unitario_congelado
+            if dto.tipo_servico_id == existente.tipo_servico_id
+            else servico.preco_kg_verde
+        )
+        peso_verde = Decimal(str(dto.peso_kg_verde))
+        desconto_valor = self._resolver_desconto(peso_verde, preco_unitario, dto.desconto, dto.desconto_percentual)
+
+        atualizada = OrdemServico(
+            id=existente.id,
+            cliente_id=dto.cliente_id,
+            tipo_servico_id=dto.tipo_servico_id,
+            peso_kg_verde=peso_verde,
+            preco_unitario_congelado=preco_unitario,
+            data_entrada=date.fromisoformat(dto.data_entrada),
+            desconto=desconto_valor,
+            status=existente.status,
+            observacoes=dto.observacoes.strip() if dto.observacoes else None,
+            peso_torrado_kg=existente.peso_torrado_kg,
+            fatura_id=existente.fatura_id,
+            criado_em=existente.criado_em,
+        )
+        salva = self.ordem_repo.salvar(atualizada)
+        return self._formatar_output(
+            salva, cliente_nome=cliente.nome, cliente_tipo=cliente.tipo.value, servico_nome=servico.nome
+        )
+
+    @staticmethod
+    def _resolver_desconto(
+        peso_kg_verde: Decimal,
+        preco_unitario: Decimal,
+        desconto_reais: Decimal,
+        desconto_percentual: Optional[Decimal],
+    ) -> Decimal:
+        if desconto_percentual is not None:
+            pct = Decimal(str(desconto_percentual))
+            if pct < Decimal("0.00") or pct > Decimal("100.00"):
+                raise ValueError("O desconto em porcentagem deve estar entre 0% e 100%.")
+            bruto = (peso_kg_verde * preco_unitario).quantize(Decimal("0.01"))
+            return ((bruto * pct) / Decimal("100")).quantize(Decimal("0.01"))
+        return Decimal(str(desconto_reais)).quantize(Decimal("0.01"))
 
     def listar(
         self,
@@ -128,6 +188,11 @@ class GerenciarOrdensServicoUseCase:
 
     def excluir(self, ordem_id: int, motivo: str = "Estorno operacional") -> bool:
         return self.ordem_repo.excluir(ordem_id, motivo=motivo)
+
+    def excluir_em_lote(self, ordem_ids: List[int], motivo: str = "Estorno em lote") -> int:
+        if not ordem_ids:
+            raise ValueError("Selecione pelo menos um serviço para excluir.")
+        return self.ordem_repo.excluir_em_lote(ordem_ids, motivo=motivo)
 
     def atualizar_rendimento(
         self, ordem_id: int, peso_torrado_kg: Optional[Decimal]

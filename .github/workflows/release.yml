@@ -1,0 +1,50 @@
+name: Build & Publish Legrug Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências de empacotamento
+        run: |
+          python -m pip install --upgrade pip
+          pip install pywebview pyinstaller
+
+      - name: Validar compilação Python
+        run: python -m compileall -q src
+
+      - name: Compilar legrug.exe (Windows Nativo)
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --onefile --windowed --name legrug `
+            --icon "src/presentation/static/img/legrug.ico" `
+            --add-data "src/presentation/templates;src/presentation/templates" `
+            --add-data "src/presentation/static;src/presentation/static" `
+            --add-data "src/presentation/print_templates;src/presentation/print_templates" `
+            legrug_launcher.py
+
+      - name: Publicar GitHub Release com legrug.exe
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Legrug ${{ github.ref_name }}"
+          generate_release_notes: true
+          make_latest: true
+          files: dist/legrug.exe

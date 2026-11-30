@@ -2112,9 +2112,47 @@ async function aplicarAtualizacaoAgora() {
 
 let _csvImportSetor = null;
 
-function exportarCsvSetor(setor) {
+const _CSV_NOMES = {
+    clientes: 'clientes_legrug.csv',
+    servicos: 'tabela_precos_legrug.csv',
+    ordens: 'ordens_servico_legrug.csv'
+};
+
+async function exportarCsvSetor(setor) {
     if (!['clientes', 'servicos', 'ordens'].includes(setor)) return;
-    window.location.href = `/api/csv/exportar/${setor}`;
+    const nomeArquivo = _CSV_NOMES[setor] || `${setor}_legrug.csv`;
+    try {
+        const res = await fetch(`/api/csv/exportar/${setor}`);
+        if (!res.ok) {
+            alert('Erro ao gerar arquivo CSV no servidor.');
+            return;
+        }
+        const conteudo = await res.text();
+
+        // Em janela nativa Windows (pywebview), abre o diálogo nativo "Salvar como..."
+        if (window.pywebview?.api?.salvar_arquivo_texto) {
+            const salvo = await window.pywebview.api.salvar_arquivo_texto(nomeArquivo, conteudo);
+            if (salvo?.cancelado) return;
+            if (salvo?.sucesso) {
+                mostrarToast(`CSV salvo em: ${salvo.caminho}`);
+                return;
+            }
+        }
+
+        // Fallback para navegador padrão via Blob + <a download>
+        const blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = nomeArquivo;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        mostrarToast(`Download iniciado: ${nomeArquivo}`);
+    } catch (e) {
+        alert('Falha ao exportar arquivo CSV.');
+    }
 }
 
 function abrirSeletorImportarCsv(setor) {

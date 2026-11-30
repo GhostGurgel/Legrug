@@ -2,7 +2,9 @@
 import base64
 import json
 import mimetypes
+import subprocess
 import urllib.parse
+from datetime import datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,7 +29,7 @@ from src.application.use_cases.ordem_servico_use_cases import (
 from src.application.use_cases.relatorio_use_cases import GerarRelatoriosUseCase
 from src.application.use_cases.rendimento_use_cases import GerenciarRendimentoUseCase
 from src.application.use_cases.tipo_servico_use_cases import GerenciarTabelaPrecosUseCase
-from src.config import APP_VERSION, DATA_DIR, GITHUB_REPO, IS_FROZEN, PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
+from src.config import APP_VERSION, DATA_DIR, GITHUB_REPO, IS_FROZEN, OUTPUT_PDF_DIR, PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
 from src.infrastructure.database.backup_service import BackupService
 from src.infrastructure.database.connection import DatabaseManager
 from src.infrastructure.pdf.nota_renderer import NotaCobrancaRenderer
@@ -421,6 +423,30 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 download_url = str(body.get("download_url", "")).strip()
                 res_upd = updater_service.aplicar_atualizacao(download_url, backup_service)
                 self._responder_json({"sucesso": True, "dados": res_upd})
+                return
+
+            elif path in ("/api/csv/salvar-local/clientes", "/api/csv/salvar-local/servicos", "/api/csv/salvar-local/ordens"):
+                setor = path.split("/")[-1]
+                ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                if setor == "clientes":
+                    csv_str = csv_sync_use_case.exportar_clientes_csv()
+                    nome_arq = f"clientes_legrug_{ts}.csv"
+                elif setor == "servicos":
+                    csv_str = csv_sync_use_case.exportar_servicos_csv()
+                    nome_arq = f"tabela_precos_legrug_{ts}.csv"
+                else:
+                    csv_str = csv_sync_use_case.exportar_ordens_csv()
+                    nome_arq = f"ordens_servico_legrug_{ts}.csv"
+
+                downloads_dir = Path.home() / "Downloads"
+                pasta_destino = downloads_dir if downloads_dir.exists() else OUTPUT_PDF_DIR
+                caminho_final = pasta_destino / nome_arq
+                caminho_final.write_text(csv_str, encoding="utf-8")
+                try:
+                    subprocess.Popen(["explorer", "/select,", str(caminho_final)])
+                except Exception:
+                    pass
+                self._responder_json({"sucesso": True, "dados": {"arquivo": nome_arq, "caminho": str(caminho_final)}})
                 return
 
             elif path in ("/api/csv/importar/clientes", "/api/csv/importar/servicos", "/api/csv/importar/ordens"):

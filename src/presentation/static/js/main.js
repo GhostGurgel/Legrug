@@ -2122,15 +2122,14 @@ async function exportarCsvSetor(setor) {
     if (!['clientes', 'servicos', 'ordens'].includes(setor)) return;
     const nomeArquivo = _CSV_NOMES[setor] || `${setor}_legrug.csv`;
     try {
-        const res = await fetch(`/api/csv/exportar/${setor}`);
-        if (!res.ok) {
-            alert('Erro ao gerar arquivo CSV no servidor.');
-            return;
-        }
-        const conteudo = await res.text();
-
-        // Em janela nativa Windows (pywebview), abre o diálogo nativo "Salvar como..."
+        // 1. Em janela nativa Windows (pywebview), tenta diálogo nativo "Salvar como..."
         if (window.pywebview?.api?.salvar_arquivo_texto) {
+            const res = await fetch(`/api/csv/exportar/${setor}`);
+            if (!res.ok) {
+                alert('Erro ao gerar arquivo CSV no servidor.');
+                return;
+            }
+            const conteudo = await res.text();
             const salvo = await window.pywebview.api.salvar_arquivo_texto(nomeArquivo, conteudo);
             if (salvo?.cancelado) return;
             if (salvo?.sucesso) {
@@ -2139,17 +2138,14 @@ async function exportarCsvSetor(setor) {
             }
         }
 
-        // Fallback para navegador padrão via Blob + <a download>
-        const blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8;' });
-        const blobUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.download = nomeArquivo;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-        mostrarToast(`Download iniciado: ${nomeArquivo}`);
+        // 2. Fallback garantido no Windows: salva direto em Downloads e abre a pasta selecionando o arquivo
+        const resLocal = await fetch(`/api/csv/salvar-local/${setor}`, { method: 'POST' });
+        const dataLocal = await resLocal.json();
+        if (dataLocal.sucesso) {
+            mostrarToast(`CSV salvo em: ${dataLocal.dados.caminho}`);
+            return;
+        }
+        alert(dataLocal.erro || 'Erro ao exportar CSV.');
     } catch (e) {
         alert('Falha ao exportar arquivo CSV.');
     }

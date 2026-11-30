@@ -78,8 +78,12 @@ class GitHubUpdaterService:
             }
 
         tag = str(release.get("tag_name") or "").strip()
-        versao_remota = tag.lstrip("vV") or "0.0.0"
-        disponivel = parse_version(versao_remota) > parse_version(self.versao_atual)
+        titulo = str(release.get("name") or "").strip()
+        # Extrai SemVer da tag (ex.: v1.2.2); se a tag não tiver números, faz fallback para o título
+        versao_fonte = tag if parse_version(tag) != (0, 0, 0) else titulo
+        ver_tuple = parse_version(versao_fonte)
+        versao_remota = ".".join(str(x) for x in ver_tuple) if ver_tuple != (0, 0, 0) else "0.0.0"
+        disponivel = ver_tuple > parse_version(self.versao_atual)
 
         # Seleciona o asset legrug.exe (ou primeiro .exe encontrado)
         download_url: Optional[str] = None
@@ -94,23 +98,29 @@ class GitHubUpdaterService:
                 if nome == "legrug.exe":
                     break
 
+        if disponivel and not download_url:
+            mensagem = (
+                f"Nova versão v{versao_remota} encontrada no GitHub, "
+                "mas o arquivo legrug.exe ainda não foi anexado na Release."
+            )
+        elif disponivel and download_url:
+            mensagem = f"Nova versão v{versao_remota} disponível!"
+        else:
+            mensagem = f"Você já está na versão mais recente (v{self.versao_atual})."
+
         return {
             "disponivel": disponivel and bool(download_url),
             "versao_atual": self.versao_atual,
             "versao_nova": versao_remota,
             "tag": tag,
-            "titulo": release.get("name") or f"Legrug {tag}",
+            "titulo": titulo or f"Legrug {tag}",
             "notas": (release.get("body") or "").strip(),
             "download_url": download_url,
             "tamanho_mb": tamanho_mb,
             "release_url": release.get("html_url") or f"https://github.com/{self.repo}/releases",
             "modo_executavel": self.is_frozen,
             "offline": False,
-            "mensagem": (
-                f"Nova versão v{versao_remota} disponível!"
-                if (disponivel and download_url)
-                else f"Você já está na versão mais recente (v{self.versao_atual})."
-            ),
+            "mensagem": mensagem,
         }
 
     def aplicar_atualizacao(

@@ -20,17 +20,21 @@ class _DesktopJsApi:
         import webview
         if self._window is None:
             return {"sucesso": False, "erro": "Janela desktop indisponível."}
-        resultado = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
-            directory=str(OUTPUT_PDF_DIR),
-            save_filename=nome_sugerido,
-            file_types=("Arquivos CSV (*.csv)", "Todos os arquivos (*.*)"),
-        )
-        if not resultado:
-            return {"sucesso": False, "cancelado": True}
-        caminho = Path(resultado[0] if isinstance(resultado, (list, tuple)) else resultado)
-        caminho.write_text(conteudo, encoding="utf-8")
-        return {"sucesso": True, "caminho": str(caminho)}
+        try:
+            dialog_type = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
+            resultado = self._window.create_file_dialog(
+                dialog_type,
+                directory=str(OUTPUT_PDF_DIR),
+                save_filename=nome_sugerido,
+                file_types=("Arquivos CSV (*.csv)", "Todos os arquivos (*.*)"),
+            )
+            if not resultado:
+                return {"sucesso": False, "cancelado": True}
+            caminho = Path(resultado[0] if isinstance(resultado, (list, tuple)) else resultado)
+            caminho.write_text(conteudo, encoding="utf-8")
+            return {"sucesso": True, "caminho": str(caminho)}
+        except Exception as exc:
+            return {"sucesso": False, "erro": str(exc)}
 
 
 def _subir_servidor_disponivel(porta_padrao: int = 0):

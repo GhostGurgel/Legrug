@@ -99,6 +99,22 @@ class SqliteClienteRepository(ClienteRepository):
             rows = cursor.fetchall()
             return [self._mapear_linha(r) for r in rows]
 
+    def excluir(self, cliente_id: int, motivo: str = "Desativação de cliente") -> bool:
+        """REGRA LEGRUG v2: Zero DELETE físico — desativa cliente preservando histórico das OSs."""
+        agora = datetime.now().isoformat()
+        with self.db_manager.session() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE clientes SET ativo = 0, atualizado_em = ? WHERE id = ? AND ativo = 1",
+                (agora, cliente_id),
+            )
+            if cursor.rowcount > 0:
+                self.db_manager.registrar_auditoria(
+                    conn, "cliente", cliente_id, "DESATIVACAO", motivo=motivo
+                )
+                return True
+            return False
+
     @staticmethod
     def _mapear_linha(row) -> Cliente:
         return Cliente(

@@ -126,6 +126,15 @@ class GerenciarFaturamentoUseCase:
             return None
         return self.obter_dados_para_nota(fatura_id)
 
+    def reverter_pagamento_em_lote(
+        self, fatura_id: int, motivo: str = "Reversão de pagamento para Em Aberto"
+    ) -> Optional[Dict[str, Any]]:
+        """Reverte a fatura de PAGA para EMITIDA (Em Aberto) e todas as suas OSs para FEITO."""
+        revertida = self.fatura_repo.reverter_pagamento_em_lote(fatura_id, motivo=motivo)
+        if not revertida:
+            return None
+        return self.obter_dados_para_nota(fatura_id)
+
     def excluir_fatura(self, fatura_id: int, motivo: str = "Estorno de nota de cobrança") -> bool:
         """Estorna a fatura emitida (sem apagar registro) e libera as ordens vinculadas."""
         return self.fatura_repo.excluir(fatura_id, motivo=motivo)

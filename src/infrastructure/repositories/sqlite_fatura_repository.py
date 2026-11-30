@@ -128,6 +128,56 @@ class SqliteFaturaRepository(FaturaRepository):
                 pago_em=datetime.fromisoformat(agora),
             )
 
+    def reverter_pagamento_em_lote(
+        self, fatura_id: int, motivo: str = "Reversão de pagamento para Em Aberto", empresa_id: int = 1
+    ) -> Optional[FaturaCobranca]:
+        """Reverte atomicamente a fatura de PAGA para EMITIDA e todas as OSs vinculadas para FEITO."""
+        agora = datetime.now().isoformat()
+        with self.db_manager.session() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM faturas_cobranca WHERE id = ? AND empresa_id = ? AND estornado = 0",
+                (fatura_id, empresa_id),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+
+            cursor.execute(
+                "UPDATE faturas_cobranca SET status = 'EMITIDA', pago_em = NULL WHERE id = ? AND empresa_id = ?",
+                (fatura_id, empresa_id),
+            )
+            cursor.execute(
+                "UPDATE ordens_servico SET status = ?, atualizado_em = ? WHERE fatura_id = ? AND empresa_id = ? AND estornado = 0",
+                (StatusServico.FEITO.value, agora, fatura_id, empresa_id),
+            )
+            self.db_manager.registrar_auditoria(
+                conn, "fatura_cobranca", fatura_id, "REVERSAO_PAGAMENTO", motivo=motivo, empresa_id=empresa_id
+            )
+
+            cursor.execute(
+                "SELECT id FROM ordens_servico WHERE fatura_id = ? AND empresa_id = ? AND estornado = 0",
+                (fatura_id, empresa_id),
+            )
+            itens_ids = [r["id"] for r in cursor.fetchall()]
+
+            return FaturaCobranca(
+                id=row["id"],
+                numero_nota=row["numero_nota"],
+                cliente_id=row["cliente_id"],
+                data_emissao=datetime.fromisoformat(row["data_emissao"]).date(),
+                referencia_mes=row["referencia_mes"],
+                referencia_ano=row["referencia_ano"],
+                peso_total_kg=Decimal(row["peso_total_kg"]),
+                valor_bruto=Decimal(row["valor_bruto"]),
+                desconto_extra=Decimal(row["desconto_extra"]),
+                status="EMITIDA",
+                observacoes=row["observacoes"],
+                itens_ids=itens_ids,
+                criado_em=datetime.fromisoformat(row["criado_em"]),
+                pago_em=None,
+            )
+
     def buscar_por_id(self, fatura_id: int, empresa_id: int = 1) -> Optional[Dict[str, Any]]:
         with self.db_manager.session() as conn:
             cursor = conn.cursor()

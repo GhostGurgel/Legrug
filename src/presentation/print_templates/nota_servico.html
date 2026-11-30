@@ -104,8 +104,16 @@
 
             <!-- Assinaturas -->
             <div class="assinaturas-grid">
-                <div class="assinatura-linha" id="assinatura-cli">Cliente</div>
-                <div class="assinatura-linha" id="assinatura-resp">Responsável</div>
+                <div class="assinatura-bloco">
+                    <div class="assinatura-espaco"></div>
+                    <div class="assinatura-linha" id="assinatura-cli">Cliente</div>
+                </div>
+                <div class="assinatura-bloco">
+                    <div class="assinatura-espaco">
+                        <img id="assinatura-resp-img" src="/api/config/assinatura" alt="Assinatura do Responsável" class="assinatura-img" onerror="this.style.display='none'">
+                    </div>
+                    <div class="assinatura-linha" id="assinatura-resp">Responsável</div>
+                </div>
             </div>
         </section>
 

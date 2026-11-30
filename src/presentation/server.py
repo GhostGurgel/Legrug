@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from src.application.dtos.cliente_dto import AtualizarClienteDTO, CriarClienteDTO
 from src.application.dtos.fatura_dto import GerarFaturaDTO
@@ -109,6 +109,13 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             if candidato.exists() and candidato.is_file():
                 return candidato
         return STATIC_DIR / "img" / "logo.jpg"
+
+    def _obter_caminho_assinatura(self) -> Optional[Path]:
+        for ext in ("png", "jpg", "jpeg", "webp"):
+            candidato = DATA_DIR / f"assinatura_empresa.{ext}"
+            if candidato.exists() and candidato.is_file():
+                return candidato
+        return None
 
     def _servir_arquivo(self, file_path: Path, no_cache: bool = False) -> None:
         if not file_path.exists() or not file_path.is_file():
@@ -211,6 +218,13 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/config/logo":
             logo_path = self._obter_caminho_logo()
             self._servir_arquivo(logo_path, no_cache=True)
+            return
+        elif path == "/api/config/assinatura":
+            ass_path = self._obter_caminho_assinatura()
+            if not ass_path:
+                self.send_error(404, "Assinatura não configurada")
+                return
+            self._servir_arquivo(ass_path, no_cache=True)
             return
         elif path == "/api/relatorios/mensal":
             ano = int(query.get("ano", ["2026"])[0])
@@ -419,6 +433,37 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 self._responder_json({"sucesso": True, "dados": {"arquivo": destino.name}})
                 return
 
+            elif path == "/api/config/assinatura":
+                for ext in ("png", "jpg", "jpeg", "webp"):
+                    antigo = DATA_DIR / f"assinatura_empresa.{ext}"
+                    if antigo.exists():
+                        antigo.unlink()
+
+                if body.get("remover"):
+                    self._responder_json({"sucesso": True, "dados": {"removida": True}})
+                    return
+
+                data_url = str(body.get("imagem_base64", "")).strip()
+                if not data_url.startswith("data:image/") or ";base64," not in data_url:
+                    raise ValueError("Formato de imagem inválido. Envie PNG, JPG ou WEBP.")
+                cabecalho, b64_dados = data_url.split(";base64,", 1)
+                mime = cabecalho[len("data:"):].lower()
+                ext_map = {
+                    "image/png": "png",
+                    "image/jpeg": "jpg",
+                    "image/jpg": "jpg",
+                    "image/webp": "webp",
+                }
+                if mime not in ext_map:
+                    raise ValueError("Tipo de imagem não suportado. Use PNG, JPG ou WEBP.")
+                raw_bytes = base64.b64decode(b64_dados)
+                if len(raw_bytes) > 2 * 1024 * 1024:
+                    raise ValueError("A imagem da assinatura deve ter no máximo 2 MB.")
+                destino = DATA_DIR / f"assinatura_empresa.{ext_map[mime]}"
+                destino.write_bytes(raw_bytes)
+                self._responder_json({"sucesso": True, "dados": {"arquivo": destino.name}})
+                return
+
             elif path == "/api/sistema/atualizar":
                 download_url = str(body.get("download_url", "")).strip()
                 res_upd = updater_service.aplicar_atualizacao(download_url, backup_service)
@@ -566,6 +611,17 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                     self._responder_json({"sucesso": False, "erro": "Fatura não encontrada"}, status=404)
                 return
 
+            elif path.startswith("/api/faturas/") and path.endswith("/reverter-pagamento"):
+                partes = path.strip("/").split("/")
+                fatura_id = int(partes[2])
+                motivo = str(body.get("motivo") or "Reversão de pagamento para Em Aberto").strip()
+                revertida = fatura_use_case.reverter_pagamento_em_lote(fatura_id, motivo=motivo)
+                if revertida:
+                    self._responder_json({"sucesso": True, "dados": revertida})
+                else:
+                    self._responder_json({"sucesso": False, "erro": "Fatura não encontrada"}, status=404)
+                return
+
             elif path == "/api/config/empresa":
                 cfg = fatura_use_case.salvar_config_empresa(body)
                 self._responder_json({"sucesso": True, "dados": cfg})
@@ -590,6 +646,11 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             elif path.startswith("/api/servicos/"):
                 servico_id = int(path.split("/")[-1])
                 removido = servico_use_case.excluir(servico_id, motivo=motivo or "Desativação na tabela de preços")
+                self._responder_json({"sucesso": removido})
+                return
+            elif path.startswith("/api/clientes/"):
+                cliente_id = int(path.split("/")[-1])
+                removido = cliente_use_case.excluir(cliente_id, motivo=motivo or "Desativação de cliente")
                 self._responder_json({"sucesso": removido})
                 return
             elif path.startswith("/api/rendimentos/"):

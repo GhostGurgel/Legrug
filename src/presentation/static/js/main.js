@@ -674,6 +674,19 @@ function initForms() {
                     }
                     state.logoPendenteBase64 = null;
                 }
+                if (state.assinaturaPendenteBase64) {
+                    const resAss = await fetch('/api/config/assinatura', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ imagem_base64: state.assinaturaPendenteBase64 })
+                    });
+                    const dataAss = await resAss.json();
+                    if (!dataAss.sucesso) {
+                        alert(dataAss.erro || 'Erro ao salvar imagem da assinatura.');
+                        return;
+                    }
+                    state.assinaturaPendenteBase64 = null;
+                }
                 const res = await fetch('/api/config/empresa', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
@@ -1434,6 +1447,51 @@ async function restaurarLogoPadrao() {
     }
 }
 
+function previewAssinaturaPerfil(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+        alert('A imagem da assinatura deve ter no máximo 2 MB.');
+        event.target.value = '';
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        state.assinaturaPendenteBase64 = reader.result;
+        const preview = document.getElementById('cfg-assinatura-preview');
+        const vazio = document.getElementById('cfg-assinatura-vazio');
+        if (preview) {
+            preview.src = reader.result;
+            preview.style.display = 'block';
+        }
+        if (vazio) vazio.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+async function removerAssinaturaPerfil() {
+    try {
+        const res = await fetch('/api/config/assinatura', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ remover: true })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            state.assinaturaPendenteBase64 = null;
+            const input = document.getElementById('cfg-assinatura-input');
+            if (input) input.value = '';
+            const preview = document.getElementById('cfg-assinatura-preview');
+            const vazio = document.getElementById('cfg-assinatura-vazio');
+            if (preview) { preview.src = ''; preview.style.display = 'none'; }
+            if (vazio) vazio.style.display = 'inline';
+            mostrarToast('Assinatura removida do perfil.');
+        }
+    } catch (e) {
+        alert('Erro ao remover assinatura.');
+    }
+}
+
 async function abrirModalConfigEmpresa() {
     try {
         const res = await fetch('/api/config/empresa');
@@ -1441,10 +1499,21 @@ async function abrirModalConfigEmpresa() {
         if (data.sucesso) {
             const cfg = data.dados;
             state.logoPendenteBase64 = null;
+            state.assinaturaPendenteBase64 = null;
             const inputLogo = document.getElementById('cfg-logo-input');
             if (inputLogo) inputLogo.value = '';
+            const inputAss = document.getElementById('cfg-assinatura-input');
+            if (inputAss) inputAss.value = '';
             const preview = document.getElementById('cfg-logo-preview');
             if (preview) preview.src = `/api/config/logo?v=${Date.now()}`;
+
+            const assPreview = document.getElementById('cfg-assinatura-preview');
+            const assVazio = document.getElementById('cfg-assinatura-vazio');
+            if (assPreview && assVazio) {
+                assPreview.onload = () => { assPreview.style.display = 'block'; assVazio.style.display = 'none'; };
+                assPreview.onerror = () => { assPreview.style.display = 'none'; assVazio.style.display = 'inline'; };
+                assPreview.src = `/api/config/assinatura?v=${Date.now()}`;
+            }
 
             document.getElementById('cfg-nome').value = cfg.nome_empresa || '';
             if (document.getElementById('cfg-slogan')) document.getElementById('cfg-slogan').value = cfg.slogan || '';
@@ -1672,16 +1741,60 @@ function abrirMenuFatura(event, faturaId, numeroNota, isPaga) {
     ];
     if (!isPaga) {
         itens.push({ icon: '✅', label: 'Confirmar Pagamento (Lote)', onClick: () => confirmarPagamentoFatura(faturaId) });
+    } else {
+        itens.push({ icon: '↩️', label: 'Reverter para Em Aberto', onClick: () => reverterPagamentoFatura(faturaId, numeroNota) });
     }
     itens.push({ divider: true });
     itens.push({ icon: '🗑️', label: 'Excluir Nota', danger: true, onClick: () => excluirFatura(faturaId, numeroNota) });
     abrirMenuAcoes(event, itens);
 }
 
+async function reverterPagamentoFatura(faturaId, numeroNota) {
+    if (!confirm(`Reverter a nota ${numeroNota} de PAGA para EM ABERTO?\n\nTodos os serviços vinculados voltarão para o status FEITO.`)) return;
+    try {
+        const res = await fetch(`/api/faturas/${faturaId}/reverter-pagamento`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo: `Reversão manual da nota ${numeroNota}` })
+        });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Nota ${numeroNota} revertida para EM ABERTO e serviços devolvidos para FEITO!`);
+            carregarHistoricoFaturas();
+            carregarPendentesFaturamento();
+            carregarOrdensDoMes();
+        } else {
+            alert(data.erro || 'Erro ao reverter pagamento da nota.');
+        }
+    } catch (e) {
+        alert('Erro de comunicação ao reverter pagamento da nota.');
+    }
+}
+
 function abrirMenuCliente(event, clienteId) {
     abrirMenuAcoes(event, [
-        { icon: '✏️', label: 'Editar Cliente', onClick: () => editarCliente(clienteId) }
+        { icon: '✏️', label: 'Editar Cliente', onClick: () => editarCliente(clienteId) },
+        { divider: true },
+        { icon: '🗑️', label: 'Excluir Cliente', danger: true, onClick: () => excluirCliente(clienteId) }
     ]);
+}
+
+async function excluirCliente(clienteId) {
+    const cli = state.clientes.find(c => c.id === clienteId);
+    const nome = cli ? cli.nome : `#${clienteId}`;
+    if (!confirm(`Remover o cliente "${nome}" da lista ativa?\n(O histórico de ordens e notas anteriores será preservado.)`)) return;
+    try {
+        const res = await fetch(`/api/clientes/${clienteId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.sucesso) {
+            mostrarToast(`Cliente "${nome}" removido.`);
+            carregarClientes();
+        } else {
+            alert(data.erro || 'Não foi possível remover o cliente.');
+        }
+    } catch (e) {
+        alert('Erro de comunicação ao remover cliente.');
+    }
 }
 
 function abrirMenuServico(event, servicoId) {

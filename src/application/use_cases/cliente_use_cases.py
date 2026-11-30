@@ -74,6 +74,9 @@ class GerenciarClientesUseCase:
         clientes = self.cliente_repo.pesquisar(termo)
         return [self._para_dto(c) for c in clientes]
 
+    def excluir(self, cliente_id: int, motivo: str = "Desativação de cliente") -> bool:
+        return self.cliente_repo.excluir(cliente_id, motivo=motivo)
+
     @staticmethod
     def _para_dto(cliente: Cliente) -> ClienteOutputDTO:
         return ClienteOutputDTO(

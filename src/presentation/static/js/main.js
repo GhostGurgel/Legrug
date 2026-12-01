@@ -18,6 +18,7 @@ const state = {
     currentTab: 'ordens',
     anoAtual: new Date().getFullYear(),
     mesAtual: new Date().getMonth() + 1,
+    anosDisponiveis: [new Date().getFullYear()],
     ordens: [],
     clientes: [],
     servicos: [],
@@ -27,13 +28,30 @@ const state = {
     sortOrdensDir: 'desc'
 };
 
+function obterDataLocalISO(dataObj = new Date()) {
+    const y = dataObj.getFullYear();
+    const m = String(dataObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dataObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function obterDataPadraoParaNovaOS() {
+    const hoje = new Date();
+    if (state.anoAtual === hoje.getFullYear() && state.mesAtual === (hoje.getMonth() + 1)) {
+        return obterDataLocalISO(hoje);
+    }
+    const m = String(state.mesAtual).padStart(2, '0');
+    return `${state.anoAtual}-${m}-01`;
+}
+
 // Inicialização
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     initNavigation();
     initMonthBar();
     initKebabMenuGlobal();
     initClienteAutocomplete();
     initFatClienteAutocomplete();
+    await carregarAnosDisponiveis();
     carregarClientes();
     carregarServicos();
     carregarOrdensDoMes();
@@ -73,14 +91,15 @@ function initNavigation() {
     });
 }
 
-// Barra de Meses (Estilo Planilha)
+// Barra de Meses (Estilo Planilha) + Gestão de Anos
 function initMonthBar() {
     const bar = document.getElementById('month-bar');
-    document.getElementById('current-year-badge').innerText = state.anoAtual;
+    atualizarSeletoresDeAno();
 
     MESES.forEach(m => {
         const btn = document.createElement('button');
         btn.className = `month-tab ${m.num === state.mesAtual ? 'active' : ''}`;
+        btn.setAttribute('data-mes', String(m.num));
         btn.innerText = m.nome;
         btn.onclick = () => {
             document.querySelectorAll('.month-tab').forEach(b => b.classList.remove('active'));
@@ -90,6 +109,95 @@ function initMonthBar() {
         };
         bar.appendChild(btn);
     });
+}
+
+async function carregarAnosDisponiveis() {
+    try {
+        const res = await fetch('/api/sistema/anos');
+        const data = await res.json();
+        if (data.sucesso && Array.isArray(data.dados.anos) && data.dados.anos.length > 0) {
+            state.anosDisponiveis = data.dados.anos;
+            if (!state.anosDisponiveis.includes(state.anoAtual)) {
+                state.anoAtual = data.dados.ano_atual || state.anosDisponiveis[state.anosDisponiveis.length - 1];
+            }
+        }
+    } catch (e) {
+        console.error('Erro ao carregar anos disponíveis:', e);
+    }
+    atualizarSeletoresDeAno();
+}
+
+function atualizarSeletoresDeAno() {
+    const anos = [...new Set([...state.anosDisponiveis, state.anoAtual])].sort((a, b) => a - b);
+    const anosDesc = [...anos].reverse();
+
+    ['ordens-ano', 'fat-ano', 'rel-ano'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const atual = parseInt(sel.value || '0') || state.anoAtual;
+        sel.innerHTML = '';
+        anosDesc.forEach(ano => {
+            const opt = document.createElement('option');
+            opt.value = String(ano);
+            opt.textContent = String(ano);
+            sel.appendChild(opt);
+        });
+        sel.value = anos.includes(atual) ? String(atual) : String(state.anoAtual);
+    });
+}
+
+function alterarAnoSelecionado(novoAnoVal) {
+    const ano = parseInt(novoAnoVal);
+    if (!ano) return;
+    state.anoAtual = ano;
+    const fatAno = document.getElementById('fat-ano');
+    const relAno = document.getElementById('rel-ano');
+    if (fatAno) fatAno.value = String(ano);
+    if (relAno) relAno.value = String(ano);
+    carregarOrdensDoMes();
+}
+
+async function criarNovoAno() {
+    const proximoSugerido = Math.max(...state.anosDisponiveis, state.anoAtual) + 1;
+    const entrada = prompt('Qual ano deseja criar no Legrug?', String(proximoSugerido));
+    if (entrada === null) return;
+    const anoNum = parseInt(entrada.trim(), 10);
+    if (isNaN(anoNum) || anoNum < 2020 || anoNum > 2100) {
+        alert('Informe um ano válido entre 2020 e 2100.');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/sistema/anos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ano: anoNum })
+        });
+        const data = await res.json();
+        if (!data.sucesso) {
+            alert(data.erro || 'Não foi possível criar o novo ano.');
+            return;
+        }
+        state.anosDisponiveis = data.dados.anos;
+        state.anoAtual = data.dados.ano_criado;
+        state.mesAtual = 1; // Abre em Janeiro do novo ano
+        atualizarSeletoresDeAno();
+
+        const ordAno = document.getElementById('ordens-ano');
+        const fatAno = document.getElementById('fat-ano');
+        const relAno = document.getElementById('rel-ano');
+        if (ordAno) ordAno.value = String(state.anoAtual);
+        if (fatAno) fatAno.value = String(state.anoAtual);
+        if (relAno) relAno.value = String(state.anoAtual);
+
+        document.querySelectorAll('.month-tab').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-mes') === '1');
+        });
+        mostrarToast(`Ano ${state.anoAtual} criado e selecionado!`);
+        carregarOrdensDoMes();
+    } catch (e) {
+        alert('Falha ao criar novo ano.');
+    }
 }
 
 // ==================== ORDENS DE SERVIÇO ====================
@@ -361,7 +469,7 @@ function abrirModalNovaOrdem() {
     document.getElementById('ordem-id').value = '';
     document.getElementById('modal-ordem-title').innerText = 'Nova Entrada de Café';
     document.getElementById('ordem-submit-btn').innerText = 'Registrar Entrada';
-    document.getElementById('ordem-data').value = new Date().toISOString().split('T')[0];
+    document.getElementById('ordem-data').value = obterDataPadraoParaNovaOS();
 
     // Limpar busca inteligente de cliente
     const buscaCli = document.getElementById('ordem-cliente-busca');
@@ -1088,7 +1196,8 @@ async function carregarPendentesFaturamento() {
         return;
     }
 
-    let url = `/api/faturamento/pendentes?cliente_id=${clienteId}&ano=${state.anoAtual}`;
+    const anoFat = parseInt(document.getElementById('fat-ano')?.value || '') || state.anoAtual;
+    let url = `/api/faturamento/pendentes?cliente_id=${clienteId}&ano=${anoFat}`;
     if (mes) url += `&mes=${mes}`;
 
     try {
@@ -1255,12 +1364,13 @@ async function emitirFaturaSelecionada(marcarPago) {
     const descontoExtraReais = (subtotalSelecionado * (descPctVal / 100)).toFixed(2);
 
     const mesVal = document.getElementById('fat-mes')?.value;
+    const anoFat = parseInt(document.getElementById('fat-ano')?.value || '') || state.anoAtual;
     const payload = {
         cliente_id: clienteId,
         ordem_ids: ordemIds,
         desconto_extra: descontoExtraReais,
         referencia_mes: mesVal ? parseInt(mesVal) : null,
-        referencia_ano: state.anoAtual,
+        referencia_ano: anoFat,
         observacoes: document.getElementById('fat-obs')?.value || '',
         marcar_pago: marcarPago
     };

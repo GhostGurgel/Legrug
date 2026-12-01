@@ -4,7 +4,7 @@ import json
 import mimetypes
 import subprocess
 import urllib.parse
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -117,6 +117,26 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 return candidato
         return None
 
+    def _listar_anos_disponiveis(self) -> list[int]:
+        anos = {date.today().year}
+        with db_manager.session() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT CAST(substr(data_entrada, 1, 4) AS INTEGER) AS ano "
+                "FROM ordens_servico WHERE estornado = 0 AND length(data_entrada) >= 4"
+            ).fetchall()
+            for r in rows:
+                if r["ano"] and 2020 <= int(r["ano"]) <= 2100:
+                    anos.add(int(r["ano"]))
+        cfg = fatura_use_case.obter_config_empresa()
+        salvos = cfg.get("anos_ativos", "")
+        for parte in salvos.split(","):
+            parte = parte.strip()
+            if parte.isdigit():
+                val = int(parte)
+                if 2020 <= val <= 2100:
+                    anos.add(val)
+        return sorted(anos)
+
     def _servir_arquivo(self, file_path: Path, no_cache: bool = False) -> None:
         if not file_path.exists() or not file_path.is_file():
             self.send_error(404, "Arquivo não encontrado")
@@ -227,7 +247,7 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
             self._servir_arquivo(ass_path, no_cache=True)
             return
         elif path == "/api/relatorios/mensal":
-            ano = int(query.get("ano", ["2026"])[0])
+            ano = int(query.get("ano", [str(date.today().year)])[0])
             dados = relatorio_use_case.painel_faturamento_mensal(ano=ano)
             self._responder_json({"sucesso": True, "dados": dados})
             return
@@ -286,6 +306,13 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/sistema/atualizacao":
             info = updater_service.verificar_atualizacao()
             self._responder_json({"sucesso": True, "dados": info})
+            return
+        elif path == "/api/sistema/anos":
+            anos = self._listar_anos_disponiveis()
+            self._responder_json({
+                "sucesso": True,
+                "dados": {"anos": anos, "ano_atual": date.today().year},
+            })
             return
         elif path.startswith("/api/backups/download/"):
             try:
@@ -468,6 +495,20 @@ class TorrefadorRequestHandler(BaseHTTPRequestHandler):
                 download_url = str(body.get("download_url", "")).strip()
                 res_upd = updater_service.aplicar_atualizacao(download_url, backup_service)
                 self._responder_json({"sucesso": True, "dados": res_upd})
+                return
+
+            elif path == "/api/sistema/anos":
+                anos_atuais = self._listar_anos_disponiveis()
+                ano_req = body.get("ano")
+                novo_ano = int(ano_req) if ano_req is not None and str(ano_req).strip() != "" else (max(anos_atuais) + 1)
+                if novo_ano < 2020 or novo_ano > 2100:
+                    raise ValueError("Informe um ano válido entre 2020 e 2100.")
+                todos = sorted(set(anos_atuais) | {novo_ano})
+                fatura_use_case.salvar_config_empresa({"anos_ativos": ",".join(str(a) for a in todos)})
+                self._responder_json({
+                    "sucesso": True,
+                    "dados": {"ano_criado": novo_ano, "anos": todos},
+                }, status=201)
                 return
 
             elif path in ("/api/csv/salvar-local/clientes", "/api/csv/salvar-local/servicos", "/api/csv/salvar-local/ordens"):

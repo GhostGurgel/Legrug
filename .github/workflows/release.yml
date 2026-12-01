@@ -22,6 +22,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Determinar tag da versão (Tag Git ou APP_VERSION)
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $tag = "${{ github.ref_name }}"
+          } else {
+            $ver = python -c "from src.config import APP_VERSION; print(APP_VERSION)"
+            $tag = "v$($ver.Trim())"
+          }
+          Write-Host "Release tag resolvida: $tag"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Instalar dependências de empacotamento
         run: |
           python -m pip install --upgrade pip
@@ -41,10 +54,10 @@ jobs:
             legrug_launcher.py
 
       - name: Publicar GitHub Release com legrug.exe
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "Legrug ${{ github.ref_name }}"
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Legrug ${{ steps.meta.outputs.tag }}"
           generate_release_notes: true
           make_latest: true
           files: dist/legrug.exe

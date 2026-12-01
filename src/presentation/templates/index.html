@@ -51,7 +51,7 @@
             <div id="sidebar-update-pill" style="display: none; margin-bottom: 8px; padding: 6px 8px; border-radius: 6px; background: var(--accent-ochre); color: var(--ink-black); font-weight: 800; font-size: 11px; cursor: pointer;" onclick="irParaAtualizacao()">
                 ⬆️ Nova versão disponível!
             </div>
-            <strong>Legrug v1.2.4</strong><br>
+            <strong>Legrug v1.3.0</strong><br>
             Grão a Dois Hunters • Offline
         </div>
     </aside>
@@ -73,9 +73,12 @@
             </header>
 
             <div class="content-body">
-                <!-- Barra de Seleção de Mês (Semelhante às abas da planilha) -->
+                <!-- Barra de Seleção de Ano e Mês (Semelhante às abas da planilha) -->
                 <div class="month-selector-bar" id="month-bar">
-                    <span class="year-badge" id="current-year-badge">2026</span>
+                    <div style="display: flex; align-items: center; gap: 6px; padding-right: 10px; border-right: 1px solid var(--border-color); margin-right: 4px; flex-shrink: 0;">
+                        <select id="ordens-ano" class="form-select" style="width: 88px; padding: 4px 8px; font-weight: 800; color: var(--accent-terracotta);" onchange="alterarAnoSelecionado(this.value)" title="Selecionar ano"></select>
+                        <button type="button" class="btn btn-secondary" style="padding: 4px 8px; font-size: 11px; white-space: nowrap;" onclick="criarNovoAno()" title="Criar e abrir o próximo ano (ex.: 2027)">+ Novo Ano</button>
+                    </div>
                     <!-- Preenchido dinamicamente com Janeiro..Dezembro -->
                 </div>
 
@@ -178,6 +181,7 @@
                                 <input type="hidden" id="fat-cliente">
                                 <div id="fat-cliente-sugestoes" class="autocomplete-list"></div>
                             </div>
+                            <select id="fat-ano" class="form-select" style="width: 95px;" onchange="carregarPendentesFaturamento()" title="Ano de referência"></select>
                             <select id="fat-mes" class="form-select" style="width: 150px;" onchange="carregarPendentesFaturamento()">
                                 <option value="">Todos os Meses</option>
                                 <option value="1">Janeiro</option>
@@ -367,11 +371,7 @@
                     <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Faturamento bruto mensal, volume torrado e análise completa por cliente e serviço.</p>
                 </div>
                 <div class="header-actions">
-                    <select id="rel-ano" class="form-select" style="width: 110px;" onchange="carregarTodosRelatorios()">
-                        <option value="2026" selected>2026</option>
-                        <option value="2025">2025</option>
-                        <option value="2027">2027</option>
-                    </select>
+                    <select id="rel-ano" class="form-select" style="width: 110px;" onchange="carregarTodosRelatorios()"></select>
                     <button class="btn btn-primary" onclick="exportarRelatorioCSV()">📥 Exportar Excel (CSV)</button>
                 </div>
             </header>
@@ -567,7 +567,7 @@
                     <div class="card-header">
                         <div>
                             <div class="card-title">Atualizações do Sistema (GitHub Releases)</div>
-                            <p id="update-status-texto" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Versão instalada: <strong>v1.2.4</strong>. Quando houver internet, você pode atualizar em 1 clique com backup preventivo automático.</p>
+                            <p id="update-status-texto" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Versão instalada: <strong>v1.3.0</strong>. Quando houver internet, você pode atualizar em 1 clique com backup preventivo automático.</p>
                         </div>
                         <div style="display: flex; gap: 10px;">
                             <button class="btn btn-secondary" id="btn-check-update" onclick="verificarAtualizacoesManual()">🔍 Verificar Atualizações</button>

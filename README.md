@@ -1,4 +1,4 @@
-# Legrug — Sistema de Gestão de Torrefação (v1.2.4)
+# Legrug — Sistema de Gestão de Torrefação (v1.3.0)
 
 Sistema desktop offline (Windows nativo via `pywebview`) para administração operacional de torrefações de café, substituindo cadernos físicos e planilhas manuais por um fluxo completo, auditável e preparado para evolução multi-tenant:
 

@@ -16,7 +16,6 @@
     setText('emp-cnpj', emp.cnpj ? `CNPJ: ${emp.cnpj}` : '');
     setText('emp-contato', `Contato: ${emp.telefone || ''}  •  E-mail: ${emp.email || ''}`);
     setText('pix-chave', emp.chave_pix || 'Consulte chave PIX com a torrefação');
-    setText('assinatura-resp', emp.responsavel || 'Responsável — Grão a Dois');
 
     // Cabeçalho da Nota
     setText('nota-numero', dados.numero_nota);
@@ -31,7 +30,6 @@
 
     // Cliente
     setText('cli-nome', dados.cliente_nome);
-    setText('assinatura-cli', `Cliente: ${dados.cliente_nome}`);
     const contatoPartes = [];
     if (dados.cliente_telefone) contatoPartes.push(`Tel/WhatsApp: ${dados.cliente_telefone}`);
     if (dados.cliente_email) contatoPartes.push(`E-mail: ${dados.cliente_email}`);

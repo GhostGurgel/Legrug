@@ -2,9 +2,9 @@
 
 Sistema desktop offline (Windows nativo via `pywebview`) para administração operacional de torrefações de café, substituindo cadernos físicos e planilhas manuais por um fluxo completo, auditável e preparado para evolução multi-tenant:
 
-* **📋 Quadro Operacional Mensal Colorido:** Lançamento e **edição** de ordens de café verde com autocomplete e **cadastro rápido de cliente**, **desconto em `%`**, ordenação por **Data, Cliente, Serviço e Status**, seleção múltipla com **estorno em lote**, congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
+* **📋 Quadro Operacional Mensal Colorido & Gestão Multi-Ano (`+ Novo Ano`):** Lançamento e **edição** de ordens de café verde com autocomplete e **cadastro rápido de cliente**, **desconto em `%`**, ordenação por **Data, Cliente, Serviço e Status**, seleção múltipla com **estorno em lote**, seletor de ano com criação de novos exercícios (`2027`+), congelamento de preço unitário e status em 1 clique (**Vermelho** = `Para Fazer`, **Amarelo** = `Feito`, **Azul Claro** = `Pago`).
 * **👥 Gestão de Clientes & 💲 Tabela de Preços:** Cadastro, edição e desativação segura (com reativação automática) de clientes e serviços por kg de café verde, preservando 100% do histórico.
-* **🎨 Perfil, Logo & Assinatura Editáveis:** Clique na logo da barra lateral para personalizar imagem da logo, **assinatura digital do responsável**, dados cadastrais e chave PIX — aplicados automaticamente na interface e nas Notas PDF.
+* **🎨 Perfil, Logo & Assinatura Institucional Editáveis:** Clique na logo da barra lateral para personalizar imagem da logo, **assinatura institucional da empresa**, dados cadastrais e chave PIX — aplicados automaticamente na interface e nas Notas PDF (layout A4 limpo).
 * **💰 Faturamento em Lote, Rendimento na Nota & Reversão:** Pesquisa de cliente com autocomplete, desconto extra em `%`, cálculo opcional de **quebra/rendimento pós-torra** após serviço `FEITO` exibido na nota A4, baixa atômica em lote e **reversão atômica** (`PAGA` ➔ `EM ABERTO` + OS ➔ `FEITO`).
 * **🔁 Exportador & Importador CSV (Migração entre Torrefações):** Exportação (diálogo nativo Windows + fallback em Downloads) e importação com backup preventivo automático para Clientes, Tabela de Preços e Ordens de Serviço.
 * **📊 Relatórios Gerenciais + Excel (CSV):** Faturamento bruto mês a mês, ranking de clientes, distribuição por tipo de serviço e exportação CSV UTF-8 compatível com Excel.
@@ -28,6 +28,8 @@ Sistema desktop offline (Windows nativo via `pywebview`) para administração op
 
 ```
 Legrug/
+├── .github/workflows/
+│   └── release.yml            # CI/CD: build automático do legrug.exe e publicação no GitHub Releases
 ├── legrug_launcher.py         # Ponto de entrada para empacotamento PyInstaller (legrug.exe)
 ├── src/                       # Código-fonte da aplicação
 │   ├── config.py              # Diretórios, banco e caminhos compatíveis com PyInstaller

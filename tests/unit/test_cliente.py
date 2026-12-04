@@ -1,7 +1,9 @@
 """Testes unitários da entidade Cliente."""
 import pytest
+
 from src.domain.enums.tipo_cliente import TipoCliente
 from src.domain.models.cliente import Cliente
+
 
 def test_criar_cliente_valido():
     cliente = Cliente(nome="Fazenda Vista Linda", tipo=TipoCliente.MENSALISTA, telefone="11999998888")

@@ -1,5 +1,6 @@
 """Contrato abstrato do repositório de Faturas de Cobrança."""
 from typing import Any, Dict, List, Optional, Protocol
+
 from src.domain.models.fatura_cobranca import FaturaCobranca
 
 

@@ -1,6 +1,8 @@
 """Interface abstrata para o repositório de Tipos de Serviço."""
 from typing import List, Optional, Protocol
+
 from src.domain.models.tipo_servico import TipoServico
+
 
 class TipoServicoRepository(Protocol):
     """Contrato abstrato de persistência para a tabela de preços de serviços."""

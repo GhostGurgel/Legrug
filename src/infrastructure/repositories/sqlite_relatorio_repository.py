@@ -1,6 +1,5 @@
 """Implementações SQLite para Relatórios Gerenciais e Rendimento de Torra."""
 from datetime import datetime
-from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from src.domain.models.registro_rendimento import RegistroRendimento

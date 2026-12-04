@@ -1,6 +1,8 @@
 """Testes de integração com SQLite (em memória) para repositórios."""
 from decimal import Decimal
+
 import pytest
+
 from src.domain.enums.tipo_cliente import TipoCliente
 from src.domain.models.cliente import Cliente
 from src.domain.models.tipo_servico import TipoServico
@@ -11,6 +13,7 @@ from src.infrastructure.repositories.sqlite_cliente_repository import (
 from src.infrastructure.repositories.sqlite_tipo_servico_repository import (
     SqliteTipoServicoRepository,
 )
+
 
 @pytest.fixture
 def db_memoria():

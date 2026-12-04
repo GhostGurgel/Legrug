@@ -2,9 +2,11 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
+
 from src.domain.models.tipo_servico import TipoServico
 from src.domain.repositories.tipo_servico_repository import TipoServicoRepository
 from src.infrastructure.database.connection import DatabaseManager
+
 
 class SqliteTipoServicoRepository(TipoServicoRepository):
     """Repositório de serviços e preços por kg verde em SQLite."""

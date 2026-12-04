@@ -2,10 +2,12 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
+
 from src.domain.enums.status_servico import StatusServico
 from src.domain.models.ordem_servico import OrdemServico
 from src.domain.repositories.ordem_servico_repository import OrdemServicoRepository
 from src.infrastructure.database.connection import DatabaseManager
+
 
 class SqliteOrdemServicoRepository(OrdemServicoRepository):
     """Repositório de ordens de serviço no SQLite."""
@@ -135,7 +137,7 @@ class SqliteOrdemServicoRepository(OrdemServicoRepository):
     ) -> List[Dict[str, Any]]:
         """Retorna as ordens ativas (não estornadas) com dados do cliente e serviço."""
         query = """
-            SELECT 
+            SELECT
                 o.*,
                 c.nome AS cliente_nome,
                 c.tipo AS cliente_tipo,

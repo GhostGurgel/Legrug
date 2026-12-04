@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
+
 from src.domain.enums.status_servico import StatusServico
+
 
 @dataclass
 class OrdemServico:

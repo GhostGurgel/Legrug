@@ -29,11 +29,19 @@ from src.application.use_cases.ordem_servico_use_cases import (
 from src.application.use_cases.relatorio_use_cases import GerarRelatoriosUseCase
 from src.application.use_cases.rendimento_use_cases import GerenciarRendimentoUseCase
 from src.application.use_cases.tipo_servico_use_cases import GerenciarTabelaPrecosUseCase
-from src.config import APP_VERSION, DATA_DIR, GITHUB_REPO, IS_FROZEN, OUTPUT_PDF_DIR, PRINT_TEMPLATES_DIR, STATIC_DIR, TEMPLATES_DIR
+from src.config import (
+    APP_VERSION,
+    DATA_DIR,
+    GITHUB_REPO,
+    IS_FROZEN,
+    OUTPUT_PDF_DIR,
+    PRINT_TEMPLATES_DIR,
+    STATIC_DIR,
+    TEMPLATES_DIR,
+)
 from src.infrastructure.database.backup_service import BackupService
 from src.infrastructure.database.connection import DatabaseManager
 from src.infrastructure.pdf.nota_renderer import NotaCobrancaRenderer
-from src.infrastructure.updater.github_updater import GitHubUpdaterService
 from src.infrastructure.repositories.sqlite_cliente_repository import (
     SqliteClienteRepository,
 )
@@ -50,6 +58,7 @@ from src.infrastructure.repositories.sqlite_relatorio_repository import (
 from src.infrastructure.repositories.sqlite_tipo_servico_repository import (
     SqliteTipoServicoRepository,
 )
+from src.infrastructure.updater.github_updater import GitHubUpdaterService
 
 # Inicialização da camada de persistência e casos de uso
 db_manager = DatabaseManager()

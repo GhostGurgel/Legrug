@@ -1,7 +1,9 @@
 """Contrato abstrato do repositório de Ordens de Serviço."""
 from typing import Any, Dict, List, Optional, Protocol
+
 from src.domain.enums.status_servico import StatusServico
 from src.domain.models.ordem_servico import OrdemServico
+
 
 class OrdemServicoRepository(Protocol):
     """Interface de persistência para as Ordens de Serviço."""

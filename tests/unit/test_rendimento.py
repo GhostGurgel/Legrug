@@ -1,6 +1,7 @@
 """Testes unitários do Módulo Desacoplado de Rendimento de Torra."""
 from datetime import date
 from decimal import Decimal
+
 import pytest
 
 from src.domain.models.registro_rendimento import RegistroRendimento

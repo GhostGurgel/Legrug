@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import date
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from src.domain.repositories.relatorio_repository import RelatorioRepository
 

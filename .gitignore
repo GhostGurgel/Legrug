@@ -17,6 +17,7 @@ __pycache__/
 dist/
 build/
 *.spec
+legrug.exe
 
 # Banco de dados e logs locais (produção)
 *.db

@@ -2,6 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
+
 from src.domain.enums.status_servico import StatusServico
 from src.domain.models.fatura_cobranca import FaturaCobranca
 from src.domain.repositories.fatura_repository import FaturaRepository

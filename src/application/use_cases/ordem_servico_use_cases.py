@@ -1,7 +1,8 @@
 """Casos de uso para Gestão Operacional de Ordens de Serviço."""
 from datetime import date
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
+
 from src.application.dtos.ordem_servico_dto import (
     AtualizarOrdemServicoDTO,
     CriarOrdemServicoDTO,
@@ -12,6 +13,7 @@ from src.domain.models.ordem_servico import OrdemServico
 from src.domain.repositories.cliente_repository import ClienteRepository
 from src.domain.repositories.ordem_servico_repository import OrdemServicoRepository
 from src.domain.repositories.tipo_servico_repository import TipoServicoRepository
+
 
 class GerenciarOrdensServicoUseCase:
     """Orquestrador do ciclo de vida das ordens de serviço."""

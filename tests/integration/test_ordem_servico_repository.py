@@ -1,7 +1,9 @@
 """Testes de integração com SQLite para Ordens de Serviço."""
 from datetime import date
 from decimal import Decimal
+
 import pytest
+
 from src.domain.enums.status_servico import StatusServico
 from src.domain.enums.tipo_cliente import TipoCliente
 from src.domain.models.cliente import Cliente
@@ -17,6 +19,7 @@ from src.infrastructure.repositories.sqlite_ordem_servico_repository import (
 from src.infrastructure.repositories.sqlite_tipo_servico_repository import (
     SqliteTipoServicoRepository,
 )
+
 
 @pytest.fixture
 def db_completo():

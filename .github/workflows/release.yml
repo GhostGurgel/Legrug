@@ -35,13 +35,18 @@ jobs:
           Write-Host "Release tag resolvida: $tag"
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Instalar dependências de empacotamento
+      - name: Instalar dependências de teste, lint e empacotamento
         run: |
           python -m pip install --upgrade pip
-          pip install pywebview pyinstaller
+          pip install pywebview pyinstaller pytest ruff
 
-      - name: Validar compilação Python
-        run: python -m compileall -q src
+      - name: Gate de qualidade (compilação, ruff e pytest)
+        shell: pwsh
+        run: |
+          python -m compileall -q src
+          python -m ruff check src tests
+          $env:PYTHONPATH = "."
+          python -m pytest
 
       - name: Compilar legrug.exe (Windows Nativo)
         shell: pwsh

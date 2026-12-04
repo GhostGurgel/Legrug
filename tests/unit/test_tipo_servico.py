@@ -1,7 +1,10 @@
 """Testes unitários da entidade TipoServico e cálculo de valores por kg verde."""
 from decimal import Decimal
+
 import pytest
+
 from src.domain.models.tipo_servico import TipoServico
+
 
 def test_criar_tipo_servico_valido():
     servico = TipoServico(nome="Torra Artesanal", preco_kg_verde=Decimal("4.50"))

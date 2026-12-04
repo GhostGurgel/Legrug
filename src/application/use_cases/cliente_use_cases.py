@@ -1,5 +1,6 @@
 """Casos de uso para Gestão de Clientes."""
 from typing import List, Optional
+
 from src.application.dtos.cliente_dto import (
     AtualizarClienteDTO,
     ClienteOutputDTO,
@@ -8,6 +9,7 @@ from src.application.dtos.cliente_dto import (
 from src.domain.enums.tipo_cliente import TipoCliente
 from src.domain.models.cliente import Cliente
 from src.domain.repositories.cliente_repository import ClienteRepository
+
 
 class GerenciarClientesUseCase:
     """Orquestrador de operações sobre clientes."""

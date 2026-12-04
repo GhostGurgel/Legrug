@@ -1,9 +1,12 @@
 """Testes unitários da entidade OrdemServico."""
 from datetime import date
 from decimal import Decimal
+
 import pytest
+
 from src.domain.enums.status_servico import StatusServico
 from src.domain.models.ordem_servico import OrdemServico
+
 
 def test_criar_ordem_servico_valida():
     os = OrdemServico(

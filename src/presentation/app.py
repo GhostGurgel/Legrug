@@ -1,8 +1,8 @@
 """Ponto de entrada da aplicação desktop nativa Legrug."""
-import base64
 import threading
 import webbrowser
 from pathlib import Path
+
 from src.config import DATABASE_PATH, OUTPUT_PDF_DIR
 from src.presentation.server import iniciar_servidor
 

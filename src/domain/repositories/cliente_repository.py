@@ -1,6 +1,8 @@
 """Interface abstrata para o repositório de Clientes."""
 from typing import List, Optional, Protocol
+
 from src.domain.models.cliente import Cliente
+
 
 class ClienteRepository(Protocol):
     """Contrato abstrato de persistência para a entidade Cliente."""

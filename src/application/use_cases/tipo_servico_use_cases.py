@@ -1,6 +1,7 @@
 """Casos de uso para Tabela de Preços de Serviços."""
 from decimal import Decimal
 from typing import List, Optional
+
 from src.application.dtos.tipo_servico_dto import (
     AtualizarTipoServicoDTO,
     CriarTipoServicoDTO,
@@ -8,6 +9,7 @@ from src.application.dtos.tipo_servico_dto import (
 )
 from src.domain.models.tipo_servico import TipoServico
 from src.domain.repositories.tipo_servico_repository import TipoServicoRepository
+
 
 class GerenciarTabelaPrecosUseCase:
     """Orquestrador de serviços e precificação por kg verde."""

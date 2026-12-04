@@ -1,6 +1,7 @@
 """Enum de Tipo de Cliente."""
 from enum import Enum
 
+
 class TipoCliente(str, Enum):
     """Classificação de cobrança do cliente."""
     AVULSO = "AVULSO"          # Paga na retirada/entrega do lote

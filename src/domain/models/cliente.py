@@ -2,7 +2,9 @@
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
+
 from src.domain.enums.tipo_cliente import TipoCliente
+
 
 @dataclass
 class Cliente:

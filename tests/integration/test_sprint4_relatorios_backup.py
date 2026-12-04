@@ -13,12 +13,16 @@ from src.domain.models.tipo_servico import TipoServico
 from src.infrastructure.database.backup_service import BackupService
 from src.infrastructure.database.connection import DatabaseManager
 from src.infrastructure.repositories.sqlite_cliente_repository import SqliteClienteRepository
-from src.infrastructure.repositories.sqlite_ordem_servico_repository import SqliteOrdemServicoRepository
+from src.infrastructure.repositories.sqlite_ordem_servico_repository import (
+    SqliteOrdemServicoRepository,
+)
 from src.infrastructure.repositories.sqlite_relatorio_repository import (
     SqliteRelatorioRepository,
     SqliteRendimentoRepository,
 )
-from src.infrastructure.repositories.sqlite_tipo_servico_repository import SqliteTipoServicoRepository
+from src.infrastructure.repositories.sqlite_tipo_servico_repository import (
+    SqliteTipoServicoRepository,
+)
 
 
 def test_relatorios_e_csv_e_rendimento():

@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from src.domain.enums.status_servico import StatusServico
 from src.domain.enums.tipo_cliente import TipoCliente

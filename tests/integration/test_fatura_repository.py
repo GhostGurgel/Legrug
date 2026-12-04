@@ -1,6 +1,7 @@
 """Testes de integração de Faturamento Consolidado e Baixa Atômica em Lote."""
 from datetime import date
 from decimal import Decimal
+
 import pytest
 
 from src.application.dtos.fatura_dto import GerarFaturaDTO

@@ -1,6 +1,7 @@
 """Enum de Status da Ordem de Serviço."""
 from enum import Enum
 
+
 class StatusServico(str, Enum):
     """Representa os estados possíveis de um serviço na torrefação."""
     PARA_FAZER = "PARA_FAZER"

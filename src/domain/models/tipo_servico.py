@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
+
 @dataclass
 class TipoServico:
     """Entidade que representa um serviço oferecido pela torrefação e seu preço por kg verde."""

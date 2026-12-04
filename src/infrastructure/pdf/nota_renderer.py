@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from typing import Any, Dict
+
 from src.config import PRINT_TEMPLATES_DIR
 
 PLACEHOLDER_JSON = "/*__DADOS_NOTA_JSON__*/{}"

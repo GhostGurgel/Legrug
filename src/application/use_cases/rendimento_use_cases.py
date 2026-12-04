@@ -1,7 +1,7 @@
 """Casos de uso para o Módulo Desacoplado de Rendimento de Torra (Quebra %)."""
 from datetime import date
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from src.domain.models.registro_rendimento import RegistroRendimento
 from src.domain.repositories.relatorio_repository import RendimentoRepository

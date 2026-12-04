@@ -1,10 +1,12 @@
 """Implementação SQLite do repositório de Clientes."""
 from datetime import datetime
 from typing import List, Optional
+
 from src.domain.enums.tipo_cliente import TipoCliente
 from src.domain.models.cliente import Cliente
 from src.domain.repositories.cliente_repository import ClienteRepository
 from src.infrastructure.database.connection import DatabaseManager
+
 
 class SqliteClienteRepository(ClienteRepository):
     """Repositório de persistência de clientes em SQLite."""

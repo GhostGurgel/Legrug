@@ -1,5 +1,6 @@
 """Contratos abstratos para Rendimento de Torra e Relatórios Gerenciais."""
 from typing import Any, Dict, List, Optional, Protocol
+
 from src.domain.models.registro_rendimento import RegistroRendimento
 
 
